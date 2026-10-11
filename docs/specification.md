@@ -33,6 +33,7 @@ A feladatkiírásban írtak szemléltetésére az alábbiakban látható use cas
 ### Leírás
 
 A rendszerben a felhasználót a következő tulajdonságok jellemzik:
+
 - Egy felhasználó **regisztrálhat** a rendszerbe, mely során megadja az *adatait*.
   - *név*: a felhasználó teljes neve
   - *e-mail cím*: a felhasználó azonosítását szolgáló, egyedi e-mail cím

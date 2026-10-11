@@ -18,6 +18,7 @@ jobs:
           input_dir: docs
           output_dir: pdfs
           images_dir: docs/figures
+          image_import: figures
           # Only produce PDF files
           build_html: false
       - uses: actions/upload-artifact@v7
