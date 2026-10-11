@@ -82,14 +82,14 @@ A rendszerben az aukciót a következő tulajdonságok jellemzik:
 
 - Egy felhasználó (a továbbiakban: *vásárló*) **licitálhat**, azaz *licitet* tehet egy aukcióra egy meghatározott *licitösszegben*, amennyiben teljesülnek a következő feltételek
   - az aukció *aktív*,
-  - a *licitösszeg* nagyobb vagy egyenlő az aukcióra a legutóbbi licittételnél megadott licitösszeg és az aukcióhoz meghatározott *licitlépcső*
+  - a *licitösszeg* nagyobb vagy egyenlő az aukcióra a legutóbbi licittételnél megadott licitösszeg és az aukcióhoz meghatározott *licitlépcső* összegénél
   - és a vásárló *egyenlege* biztosít fedezetet a *licithez*, azaz nagyobb vagy egyenlő az *egyenleg* a *licitösszeg* és a tranzakció után a platformnak fizetendő *jutalék* együttes összegénél.
 - Sikeres licitálás esetén a rendszer zárolja a vásárló egyenlegéből a licitösszeget és a jutalékot, ezzel egy időben pedig az aukcióra legutóbb licitet tevő vásárló zárolását a rendszer **feloldja**, a zárolt összeget **visszatéríti**.
 
-- **Sikerrel zárul** egy aukció, ha volt licitet tevő vásárló, és az aukció az aukció végét elérve vagy idő előtt lezárult.
+- **Sikerrel zárul** egy aukció, ha volt licitet tevő vásárló, és az aukció az aukció végét elérte vagy idő előtt lezárult.
   - A sikeres zárást követően a legutóbbi licitet tevő vásárló a *nyertes*.
   - Zárás után a rendszer a nyertestől levonja az egyenlegéről a legutóbbi licitelése során zárolt összeget és a jutalékot, az eladó egyenlegére pedig jóváírja a vásárló licitösszegét.
-- **Eredménytelenül zárul** egy aukció, ha az aukció az aukció végét elérve vagy idő előtt lezárult, és nem volt licitet tevő vásárló, vagy az aukció az eladó által kezdeményezett, idő előtti megszüntetéssel ért véget.
+- **Eredménytelenül zárul** egy aukció, ha az aukció az aukció végét elérte vagy idő előtt lezárult, és nem volt licitet tevő vásárló, vagy az aukció az eladó által kezdeményezett, idő előtti megszüntetéssel ért véget.
 
 ## Technikai paraméterek 
 
@@ -99,7 +99,7 @@ A webes platform melletti döntés a kompatibilitás és a fejlesztés gyorsasá
 Az alkalmazás a strukturált adatait egy *relációs adatbázis-kezelő rendszerben (RDBMS)* tárolja, melyhez **PostgreSQL** adatbázis backendet használ.
 Az adatbázist a backend egy *object-relational mapper (ORM)* rendszeren keresztül éri el, melyhez az **Entity Framework (EF) Core**-ra támaszkodik.
 A backend a felhasználók regisztrációjához és bejelentkeztetéshez szükséges hitelesítési infrastruktúrát, illetőleg a kapcsolódó adatmodelleket az **ASP.NET Core Identity**-re építve valósítja meg.
-Az alkalmazás aukciók élő frissítését a .NET **Server-Sent Svents** API-t használva végzi.
+Az alkalmazás aukciók élő frissítését a .NET **Server-Sent Events** API-t használva végzi.
 A backend mesterséges intelligencia funkciókhoz a **`Microsoft.Extensions.AI`** könyvtárra épít.
 A rendszer kialakítása támogatja, hogy az ipari sztenderdeknek megfelelően, bármelyik felhőplatformon, **GNU/Linux** (pl. Debian 13, Ubuntu Server 26.04, Red Hat Enterprise Linux 10.2) vagy Windows Server alapú on-prem infrastruktúrán könnyen üzemeltethető legyen. Továbbá telepítési modellként a **Docker** vagy **Kubernetes** alapú konténerizációs technológiákat is elsőosztályú célplatformként támogatja.
 
