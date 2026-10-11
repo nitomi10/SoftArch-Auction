@@ -1,0 +1,68 @@
+@startuml
+left to right direction
+
+actor "User" as user
+actor "Payment System" as ps
+actor "Authentication Provider" as ap
+
+rectangle "Online Auction House" {
+  usecase "Register" as UC10
+  usecase "Login" as UC20
+  usecase "Logout" as UC30
+
+  usecase "View Account Details" as UC40
+  usecase "Change Account Details" as UC50
+
+  usecase "Top Up Balance" as UC60
+  usecase "Payout Balance" as UC70
+
+  usecase "Open Auction" as UC80
+  usecase "Generate Details with AI" as UC81
+  usecase "Modify Auction" as UC82
+  usecase "End Auction" as UC90
+  usecase "Delete Auction" as UC100
+  usecase "Cancel Auction" as UC110
+  usecase "Close Auction" as UC120
+
+  usecase "Bid On Auction" as UC130
+
+  usecase "Lock Balance" as UC140
+  usecase "Unlock Balance" as UC150
+  usecase "Execute Transaction" as UC160
+}
+
+user -- UC10
+user -- UC20
+user -- UC30
+
+UC10 -- ap
+UC20 -- ap
+
+user -- UC40
+user -- UC50
+
+user -- UC60
+user -- UC70
+UC60 -- ps
+UC70 -- ps
+
+user -- UC80
+user -- UC82
+user -- UC100
+user -- UC110
+user -- UC120
+
+UC80 <. UC81 : extend
+
+UC90 <. UC100 : extend
+UC90 <. UC110 : extend
+UC90 <. UC120 : extend
+
+user -- UC130
+UC130 .> UC140 : include
+UC130 .> UC150 : include
+
+UC110 .> UC150 : include
+UC120 .> UC160 : include
+
+@enduml
