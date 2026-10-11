@@ -65,15 +65,15 @@ A rendszerben az aukciót a következő tulajdonságok jellemzik:
 - Az eladó az aukció adatait **módosíthatja** a kiírást követően.
 - Az aukció kezdetét követően az aukció adatai nem módosíthatók.
 - Az eladó az aukciót háromféleképpen **törölheti**:
-  - az aukció kezdete előtt törléssel, mely esetben azonnal eltávolítja a rendszer az aukciót a nyilvántartásból
-  - az aukció kezdete után idő előtti megszüntetéssel, mely esetben az aukció eredménytelenül zárul, több licitet nem tehetnek vásárlók az aukcióra, a rendszer pedig feloldja a legutóbb licitet tevő vásárló egyenlegén a zárolt összeget
-  - az aukció kezdete után idő előtti lezárással, mely esetben a legutóbbi licitet tevő vásárló **nyeri** az aukciót, ha volt ilyen, különben eredménytelenül zárul az aukció
+  - Az aukció kezdete előtt törléssel, mely esetben azonnal eltávolítja a rendszer az aukciót a nyilvántartásból.
+  - Az aukció kezdete után idő előtti megszüntetéssel, mely esetben az aukció eredménytelenül zárul, több licitet nem tehetnek vásárlók az aukcióra, a rendszer pedig feloldja a legutóbb licitet tevő vásárló egyenlegén a zárolt összeget.
+  - Az aukció kezdete után idő előtti lezárással, mely esetben a legutóbbi licitet tevő vásárló **nyeri** az aukciót, ha volt ilyen, különben eredménytelenül zárul az aukció.
 - Egy aukció *aktív* egy adott időpillanatban, ha az adott időpillanatban az aukció kezdete már elmúlt, az aukció vége pedig még nem következett be, továbbá az aukciót nem törölte az eladó.
 
 - Egy felhasználó a kiírt aukciók listájában, nyilvántartásában **élőben nyomonkövetheti** és **böngészheti** az aukciókat, amely magában foglalja:
   - aukciók **keresését** azok adatai alapján (szabadszavas keresés az aukciók bármely adata alapján);
-  - aukciók **szűrését**
-    - címkéik alapján
+  - aukciók **szűrését**:
+    - címkéik alapján:
       - egy megadott címkével ellátott
       - több megadott címke mindegyikével ellátott ("ÉS kapcsolat”)
       - több megadott címke valamelyikével ellátott ("VAGY kapcsolat”)
