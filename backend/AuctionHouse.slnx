@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AuctionHouse.Api/AuctionHouse.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AuctionHouse.Api.Tests/AuctionHouse.Api.Tests.csproj" />
+  </Folder>
+</Solution>
