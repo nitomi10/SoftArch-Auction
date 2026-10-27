@@ -1,4 +1,4 @@
-namespace AuctionHouse.Api;
+namespace AuctionHouse.Api.Models;
 
 public class WeatherForecast
 {

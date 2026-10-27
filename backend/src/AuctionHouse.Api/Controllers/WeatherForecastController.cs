@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using AuctionHouse.Api.Models;
 
 namespace AuctionHouse.Api.Controllers;
 
