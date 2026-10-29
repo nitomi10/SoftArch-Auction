@@ -1,0 +1,24 @@
+services:
+  objectstorage:
+    image: dxflrs/garage:v2.5.0
+    restart: unless-stopped
+    entrypoint: ["/garage"]
+    command: ["server", "--single-node", "--default-bucket"]
+    environment:
+    - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET}
+    - GARAGE_DEFAULT_ACCESS_KEY=${GARAGE_DEFAULT_ACCESS_KEY}
+    - GARAGE_DEFAULT_SECRET_KEY=${GARAGE_DEFAULT_SECRET_KEY}
+    - GARAGE_DEFAULT_BUCKET=auctionhouse
+    volumes:
+    - ./garage.toml:/etc/garage.toml:ro
+    - objectstorage_meta:/var/lib/garage/meta
+    - objectstorage_data:/var/lib/garage/data
+    networks:
+    - storage
+
+networks:
+  storage:
+
+volumes:
+  objectstorage_meta:
+  objectstorage_data:
