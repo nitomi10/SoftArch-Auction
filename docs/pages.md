@@ -1,0 +1,72 @@
+- Header
+    - Website name and logo
+    - User
+        - Name
+        - Balance
+    - Navigation
+- Home page
+    - Show X auctions per page, sorted by a selected criterion
+    - Login option; when logged in, show the username, account details, and profile
+    - Search and filters
+    - Auction card
+        - Name
+        - Seller
+        - Current bid
+        - Timing
+            - If the auction has started, show its end time or time remaining
+            - If it has not started, show its start time
+        - One image
+        - Three-line description
+        - A few tags
+- Auction details page
+    - For all users
+        - Summary layout similar to the home page
+        - Full description
+        - All tags
+        - Multiple images
+        - Current bid
+        - Several similar auctions based on tags
+        - Auction bid history (?)
+    - For buyers
+        - Bid button
+    - For sellers
+        - Edit controls (only before the auction starts; alternatively, use a separate page)
+        - Cancel auction
+        - Close auction
+        - Delete button
+- Auction editor
+    - Price / bid increment
+    - Name
+    - Description (AI generation button)
+    - Image list with delete buttons
+    - Start and end times
+- New auction page
+    - Same fields as the editor, but creates a new auction
+- Auctions page (read-only)
+    - Sorting control
+    - My auctions
+        - Name and image
+        - End time
+        - Current bid
+        - "Create new auction" button at the top of the list
+    - Auctions I've bid on
+        - Name, image, and seller
+        - End time
+        - Current bid
+        - Indicator showing whether my bid is the highest
+- User profile editing page
+    - Name
+    - Email
+    - Password
+    - Delete account
+- Finance
+    - Current balance
+    - Top up and withdraw
+    - Transaction list
+- Login page
+    - Email
+    - Password
+- Registration page
+    - Name
+    - Email
+    - Password
