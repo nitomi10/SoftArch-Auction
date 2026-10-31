@@ -1,8 +1,14 @@
+using AuctionHouse.Api.Database;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddDbContext<AuctionHouseDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("AuctionHouse")));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
