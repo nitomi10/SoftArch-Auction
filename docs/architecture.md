@@ -41,12 +41,12 @@ ExternalPayment
 - type # DEPOSIT/WITHDRAWAL
 - amount
 
-### Scenario1: userA places a bid on auctionX of userB for 1000 HUF
+### Scenario1: userA places a bid on auctionX of userB for 1000 HUF (c: commission)
 
 ```diff
   auction(auction_id=x, seller_user_id=b)
 - user(user_id=a, balance=1500, hold=500)
-+ user(user_id=a, balance=500, hold=1500)
++ user(user_id=a, balance=500-c, hold=1500+c)
   user(user_id=b, balance=0, hold=1000)
 + bid(bid_id=1,buyer_user_id=a,auction_id=x,amount=1000)
 ```
@@ -59,12 +59,12 @@ ExternalPayment
 + external_payment(payment_id=1, user_id=a, type=DEPOSIT, amount=1000)
 ```
 
-### Scenario3: userA wins auctionX of userB with early completion for 1000 HUF
+### Scenario3: userA wins auctionX of userB with early completion for 1000 HUF (c: commission)
 
 ```diff
 - auction(auction_id=x, seller_user_id=b, early_completion=false)
 + auction(auction_id=x, seller_user_id=b, early_completion=true)
-- user(user_id=a, balance=500, hold=1500)
+- user(user_id=a, balance=500, hold=1500+c)
 + user(user_id=a, balance=500, hold=500)
 - user(user_id=b, balance=0, hold=1000)
 + user(user_id=b, balance=1000, hold=1000)
