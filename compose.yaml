@@ -1,18 +1,18 @@
 services:
-# apigateway:
-  #   image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
-  #   restart: unless-stopped
-  #   volumes:
-  #   - ./nginx.conf:/etc/nginx/nginx.conf:ro
-  #   - auctionhouse.local.crt:/etc/ssl/certs/auctionhouse.local.crt:ro
-  #   - auctionhouse.local.key:/etc/ssl/private/auctionhouse.local.key:ro
-  #   - frontend/static:/www/data:ro
-  #   networks:
-  #   - web
-  #   - api
-  #   ports:
-  #   - 80:8080
-  #   - 443:8443
+  apigateway:
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+    restart: unless-stopped
+    volumes:
+    - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    - ./auctionhouse.local.crt:/etc/ssl/certs/auctionhouse.local.crt:ro
+    - ./auctionhouse.local.key:/etc/ssl/private/auctionhouse.local.key:ro
+    - ./frontend/dist:/www/data:ro
+    networks:
+    - web
+    # - api
+    ports:
+    - 80:8080
+    - 443:8443
   # backend:
   #   image: nginxdemos/hello # temp
   #   # build:
@@ -70,9 +70,11 @@ services:
     - storage
 
 networks:
+  web:
+  # api:
   storage:
 
 volumes:
-database_data:
+  database_data:
   objectstorage_meta:
   objectstorage_data:
