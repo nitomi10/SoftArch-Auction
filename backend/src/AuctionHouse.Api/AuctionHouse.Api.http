@@ -1,6 +1,5 @@
-@AuctionHouse.Api_HostAddress = http://localhost:5011
+﻿@AuctionHouse.Api_HostAddress = https://localhost:7084
 
-GET {{AuctionHouse.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{AuctionHouse.Api_HostAddress}}/logout
 
 ###
