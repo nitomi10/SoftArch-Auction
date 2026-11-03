@@ -1,4 +1,4 @@
-namespace AuctionHouse.Api.Database.Entities;
+namespace AuctionHouse.Business.Entities;
 
 public sealed class Bid
 {
@@ -10,7 +10,7 @@ public sealed class Bid
 
     public decimal Amount { get; set; }
 
-    public User Buyer { get; set; } = null!;
+    public ApplicationUser Buyer { get; set; } = null!;
 
     public Auction Auction { get; set; } = null!;
 }

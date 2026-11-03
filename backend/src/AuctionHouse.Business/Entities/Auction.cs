@@ -1,4 +1,4 @@
-namespace AuctionHouse.Api.Database.Entities;
+namespace AuctionHouse.Business.Entities;
 
 public sealed class Auction
 {
@@ -24,7 +24,7 @@ public sealed class Auction
 
     public decimal? LastBid { get; set; }
 
-    public User Seller { get; set; } = null!;
+    public ApplicationUser Seller { get; set; } = null!;
 
     public ICollection<Bid> Bids { get; } = [];
 

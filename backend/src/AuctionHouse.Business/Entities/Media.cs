@@ -1,4 +1,4 @@
-namespace AuctionHouse.Api.Database.Entities;
+namespace AuctionHouse.Business.Entities;
 
 public sealed class Media
 {

@@ -1,8 +1,8 @@
-using AuctionHouse.Api.Database.Entities;
+using AuctionHouse.Business.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace AuctionHouse.Api.Database.Configurations;
+namespace AuctionHouse.Data.Configurations;
 
 public sealed class AuctionConfiguration : IEntityTypeConfiguration<Auction>
 {
