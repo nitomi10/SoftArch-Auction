@@ -4,8 +4,8 @@
 
 The frontend follows `docs/pages.md`, `docs/specification.md`, and the API design
 at `origin/initial-system-design:docs/architecture.md` (commit `4d4edf8`).
-The `origin/bootstrap-backend` branch currently provides an ASP.NET scaffold, not
-the auction implementation. No backend changes are made here.
+The `origin/bootstrap-frontend` branch currently provides an ASP.NET scaffold,
+not the auction implementation. No backend changes are made here.
 
 The API mode is chosen explicitly with `VITE_API_MODE=demo|live`. Demo is the
 default; live failures are never replaced with simulated success. In live mode,
@@ -123,7 +123,7 @@ for natural expiration as well as manual close.
    for edits; the frontend currently sends only newly selected files.
 6. **Session response:** login and register both return User and establish a
    cookie session. If the eventual Identity API returns a different response,
-   adapt `src/api.ts`, not the page components.
+   adapt `frontend/src/api.ts`, not the page components.
 7. **Commission:** use backend-supplied rate and round the fee up to the nearest
    HUF. Fee is included in affordability checks. The demo rate is 5%; production
    rates and rounding must be agreed and enforced server-side.

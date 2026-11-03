@@ -150,8 +150,13 @@ describe('named server-sent events', () => {
   class FakeEventSource extends EventTarget {
     static latest: FakeEventSource;
     close = vi.fn();
-    constructor(public url: string, public options: EventSourceInit) {
+    url: string;
+    options: EventSourceInit;
+
+    constructor(url: string, options: EventSourceInit) {
       super();
+      this.url = url;
+      this.options = options;
       FakeEventSource.latest = this;
     }
   }

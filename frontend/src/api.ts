@@ -5,9 +5,12 @@ const env = (import.meta as ImportMeta & { env?: Record<string, string | undefin
 export const isDemo = env?.VITE_API_MODE !== 'live';
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
     this.name = 'ApiError';
+    this.status = status;
   }
 }
 

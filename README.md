@@ -1,66 +1,53 @@
 # Auction House
 
-A React + TypeScript + Vite frontend for the auction platform. A quiet, responsive
-marketplace with clear prices, keyboard-accessible controls, and no UI animations.
-All amounts are whole Hungarian forints (HUF).
+Auction House is a web auction platform. The React + TypeScript frontend lives
+in [`frontend/`](frontend/); the backend and local infrastructure are being
+bootstrapped separately.
 
-## Run locally
+## Run the frontend
 
-Requires Node.js 22.12+ (or a supported newer LTS) and npm.
-
-```sh
-npm ci
-npm run dev
-```
-
-Open the address printed by Vite (normally http://127.0.0.1:5173).
+Requires Node.js 22.12+ and pnpm.
 
 ```sh
-npm test
-npm run build
-npm run preview
+cd frontend
+pnpm install
+pnpm dev
 ```
 
-### Try it without a backend
+Open the address printed by Vite (normally http://localhost:5173). To verify
+the app:
 
-Demo mode is enabled by default. Browse as a guest, or sign in with
-`demo@example.com` / `demo1234`. The sign-in form is prefilled. The demo has
-listings you can buy and listings you can manage, including upcoming auctions.
-You can also register a separate demo account.
+```sh
+pnpm test
+pnpm lint
+pnpm build
+```
 
-Data persists in this browser's local storage. Use made-up details and never reuse
-a real password. This is a local simulation, not production authentication,
-multi-user accounting, real AI, or payment processing. To start over, clear this
-site's local storage using browser developer tools.
+Demo mode is enabled by default. Sign in with `demo@example.com` /
+`demo1234`, or register a separate demo account. Demo data persists in browser
+storage and is only a local simulation; do not use real credentials or payment
+details.
 
-### Connect a backend
+## Backend integration
 
-Copy [.env.example](.env.example) to `.env.local`, set `VITE_API_MODE=live`,
-and restart Vite. The frontend calls `/api` with cookies; the development proxy
-forwards those calls to `http://localhost:5000` without the `/api` prefix.
-Change the target in [vite.config.ts](vite.config.ts) if needed.
-In production, serve the SPA with a fallback to `index.html` and reverse-proxy
-`/api` to the backend. A cross-origin API needs credentialed CORS, appropriate
-cookie settings, and CSRF protection on the backend.
+The frontend's live adapter follows the API design documented on
+`origin/initial-system-design` (commit `4d4edf8`). The current ASP.NET backend
+branch is a scaffold and does not yet implement the auction API. The frontend
+expects `/api` requests; Vite proxies that prefix to `http://localhost:5000`
+and strips it during development. Production nginx currently serves the SPA;
+its API proxy and backend service still need to be enabled together.
 
-No automatic fallback to demo data occurs when live requests fail.
+Set `VITE_API_MODE=live` in `frontend/.env.local` when the backend is ready.
+`VITE_API_BASE_URL` defaults to `/api`. Live request failures are displayed and
+never fall back to demo data. Before production, configure secure cookie
+authentication, CSRF protection, and any required credentialed CORS.
 
-## Included pages
+See [frontend API contract and backend additions](docs/frontend-api.md) for
+request/response expectations and endpoints still to implement. The UI follows
+[page requirements](docs/pages.md) and [specification](docs/specification.md).
 
-- Discover: search, category/tag and price/date/status filters, sorting,
-  pagination, live auction updates.
-- Auction: photo gallery, full description, anonymous bid history, similar
-  listings, fee-inclusive bid review, seller close/cancel controls.
-- Sell/edit: scheduled auctions, PNG uploads and deletion, optional description
-  suggestions, edits only before bidding starts.
-- My auctions: selling and bidding tabs, leading/outbid/won indicators.
-- Balance: deposits, withdrawals, available/reserved funds, activity history.
-- Account: registration, sign-in/out, profile and password editing, deletion.
+## Infrastructure
 
-## Design and backend handoff
-
-The implementation follows [page requirements](docs/pages.md) and
-[specification](docs/specification.md), with API endpoints from
-`origin/initial-system-design:docs/architecture.md` (commit `4d4edf8`).
-See [frontend API contract and additions](docs/frontend-api.md) for payloads,
-assumptions, integration requirements, and endpoints not yet specified upstream.
+`compose.yaml` defines the current local infrastructure and nginx TLS/static
+serving configuration. Follow the repository's deployment documentation for
+backend, database, object storage, and local certificate setup.
