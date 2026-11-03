@@ -1,4 +1,5 @@
 using AuctionHouse.Api.Data;
+using AuctionHouse.Api.Database;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(
     options => options.UseNpgsql(npgsqlBuilder.ConnectionString));
 
 builder.Services.AddControllers();
-
+builder.Services.AddDbContext<AuctionHouseDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("AuctionHouse")));
 builder.Services.AddOpenApi();
 
 builder.Services.AddAuthorization();
