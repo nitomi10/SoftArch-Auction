@@ -1,0 +1,79 @@
+namespace AuctionHouse.Business.Dtos;
+
+public sealed record AuctionSummaryDto(
+    long AuctionId,
+    string Name,
+    string Description,
+    DateTime StartDate,
+    DateTime EndDate,
+    decimal StartingPrice,
+    decimal MinIncrement,
+    decimal? LastBid,
+    bool IsActive,
+    IReadOnlyList<long> MediaIds);
+
+public sealed record AuctionDetailsDto(
+    long AuctionId,
+    long SellerUserId,
+    string Name,
+    string Description,
+    DateTime StartDate,
+    DateTime EndDate,
+    decimal StartingPrice,
+    decimal MinIncrement,
+    decimal? LastBid,
+    bool IsActive,
+    IReadOnlyList<long> MediaIds);
+
+public sealed record CreateAuctionDto(
+    string Name,
+    string Description,
+    DateTime StartDate,
+    DateTime EndDate,
+    decimal StartingPrice,
+    decimal MinIncrement,
+    IReadOnlyList<Stream> Images,
+    bool UseAi);
+
+public sealed record ListingSuggestion(string Name, string Description);
+
+public sealed record UpdateAuctionDto(
+    string Name,
+    string Description,
+    DateTime StartDate,
+    DateTime EndDate,
+    decimal StartingPrice,
+    decimal MinIncrement);
+
+public sealed class AuctionSearchCriteria
+{
+    public string? SearchTerm { get; init; }
+
+    public decimal? MinimumPrice { get; init; }
+
+    public decimal? MaximumPrice { get; init; }
+
+    public DateTime? StartsAfter { get; init; }
+
+    public DateTime? EndsBefore { get; init; }
+
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    public TagMatchMode TagMatch { get; init; } = TagMatchMode.Any;
+
+    public int Page { get; init; } = 1;
+
+    public int PageSize { get; init; } = 20;
+}
+
+public enum TagMatchMode
+{
+    Any,
+    All
+}
+
+public sealed record PagedResult<T>(
+    IReadOnlyList<T> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);

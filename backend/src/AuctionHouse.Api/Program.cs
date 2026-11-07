@@ -1,4 +1,5 @@
 using AuctionHouse.Business.Entities;
+using AuctionHouse.Business.Services;
 using AuctionHouse.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDataLayer(connectionString);
+builder.Services.AddScoped<IAuctionService, AuctionService>();
+builder.Services.AddScoped<IBidService, BidService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IMediaService, MediaService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
