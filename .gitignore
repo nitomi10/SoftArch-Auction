@@ -458,3 +458,6 @@ FodyWeavers.xsd
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+codeql/
+codeql-dbs/
