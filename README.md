@@ -18,10 +18,34 @@ Open the address printed by Vite (normally http://localhost:5173). To verify
 the app:
 
 ```sh
-pnpm test
-pnpm lint
+pnpm exec vp check   # format, lint and type check
+pnpm test            # unit and component tests (Vitest via Vite+)
 pnpm build
 ```
+
+### Frontend stack and structure
+
+The UI is built on maintained libraries rather than hand-written equivalents:
+[Mantine](https://mantine.dev) for components, theming, forms, modals,
+notifications and the PNG dropzone; [TanStack Query](https://tanstack.com/query)
+for server state and caching; [zod](https://zod.dev) schemas for form
+validation; React Router's data router with lazily loaded pages; and Tabler
+icons.
+
+```text
+frontend/src/
+  api/         typed client (live + demo), query keys/options, mutations
+  components/  small reusable UI pieces (cards, badges, empty/error states)
+  features/    page sections grouped by domain (browse, auction, editor, auth, account)
+  pages/       one component per route, composed from features
+  layouts/     app shell, header and account menu
+  hooks/       live updates and URL-backed filters
+  lib/         pure helpers: pricing, formatting, limits, filter parsing
+  auth.ts      sign-in redirect and protected-route loader
+  routes.ts    route table
+```
+
+Tests live in `frontend/tests/`.
 
 Demo mode is enabled by default. Sign in with `demo@example.com` /
 `demo1234`, or register a separate demo account. Demo data persists in browser

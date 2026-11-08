@@ -34,6 +34,7 @@ export default defineConfig({
     // https://viteplus.dev/guide/vitest-v5#remove-unneeded-compatibility-settings
     // https://vitest.dev/guide/migration/#clearmocks-is-enabled-by-default
     clearMocks: false,
+    setupFiles: ["./tests/setup.ts"],
   },
   plugins: lazyPlugins(() => [react(), babel({ presets: [reactCompilerPreset()] })]),
   server: {
