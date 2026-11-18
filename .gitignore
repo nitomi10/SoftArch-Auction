@@ -11,10 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
+.vitest/
 
 # Editor directories and files
-.vscode/*
-!.vscode/extensions.json
 .idea
 .DS_Store
 *.suo
@@ -455,3 +454,10 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+.env.local
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+codeql/
+codeql-dbs/
