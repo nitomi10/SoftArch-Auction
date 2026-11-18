@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+﻿import { describe, expect, it } from "vite-plus/test";
 import dayjs from "dayjs";
 import { loginSchema, profileSchema, registerSchema } from "../src/features/auth/schemas";
 import { auctionSchema, toAuctionInput, toFormValues } from "../src/features/editor/auctionSchema";
@@ -101,7 +101,7 @@ describe("auction schema", () => {
     const input = toAuctionInput(
       auctionSchema.parse({ ...valid, name: " Chair ", tags: ["Books", " Books", ""] }),
     );
-    expect(input.name).toBe("Chair");
+    expect(input.title).toBe("Chair");
     expect(input.tags).toEqual(["Books"]);
     expect(input.startsAt).toBe(dayjs(valid.startsAt).toISOString());
   });
@@ -111,13 +111,16 @@ describe("account schemas", () => {
   it("validates sign-in and registration input", () => {
     expect(loginSchema.safeParse({ email: "nope", password: "x" }).success).toBe(false);
     expect(
-      registerSchema.safeParse({ name: "Ada", email: "ada@example.com", password: "short" })
-        .success,
+      registerSchema.safeParse({
+        fullName: "Ada Lovelace",
+        email: "ada@example.com",
+        password: "short",
+      }).success,
     ).toBe(false);
   });
 
   it("lets the profile keep the current password", () => {
-    const profile = { name: "Ada", email: "ada@example.com" };
+    const profile = { fullName: "Ada", email: "ada@example.com" };
     expect(profileSchema.safeParse({ ...profile, password: "" }).success).toBe(true);
     expect(profileSchema.safeParse({ ...profile, password: "short" }).success).toBe(false);
   });

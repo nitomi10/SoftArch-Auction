@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Alert,
@@ -83,7 +83,7 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
       onSuccess: (suggestion) => {
         const { name, description } = form.getValues();
         form.setValues({
-          name: name.trim() ? name : suggestion.name,
+          name: name.trim() ? name : suggestion.title,
           description: description.trim() ? description : suggestion.description,
         });
         notifications.show({
@@ -94,7 +94,7 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
       },
     });
 
-  const confirmRemoveImage = (imageId: string) =>
+  const confirmRemoveImage = (imageId: number) =>
     modals.openConfirmModal({
       title: "Delete this photo?",
       children: <Text size="sm">The photo is removed from the listing immediately.</Text>,

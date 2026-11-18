@@ -14,7 +14,7 @@ const money = (label: string) =>
 
 export const auctionSchema = z
   .object({
-    name: z
+    title: z
       .string()
       .trim()
       .min(1, "Add a name.")
@@ -53,7 +53,7 @@ export interface AuctionFormValues {
 export function toFormValues(auction?: Auction, now = dayjs()): AuctionFormValues {
   return auction
     ? {
-        name: auction.name,
+        name: auction.title,
         description: auction.description,
         tags: auction.tags,
         startingPrice: auction.startingPrice,

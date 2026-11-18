@@ -1,4 +1,4 @@
-import { useParams } from "react-router";
+﻿import { useParams } from "react-router";
 import { Alert } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { auctionQuery, useSession } from "../api/queries";
@@ -8,9 +8,10 @@ import { QueryError } from "../components/QueryError";
 import { AuctionForm } from "../features/editor/AuctionForm";
 
 export default function AuctionEditorPage() {
-  const { id } = useParams();
+  const { id: param } = useParams();
+  const id = param === undefined ? undefined : Number(param);
   const { user } = useSession();
-  const auction = useQuery({ ...auctionQuery(id ?? ""), enabled: !!id });
+  const auction = useQuery({ ...auctionQuery(id ?? 0), enabled: !!id });
 
   const header = (
     <PageHeader

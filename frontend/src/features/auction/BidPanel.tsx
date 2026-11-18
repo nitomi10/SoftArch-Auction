@@ -40,7 +40,7 @@ export function BidPanel({ auction, user }: { auction: Auction; user: User | nul
       <div>
         <StatusBadge status={auction.status} mb="xs" />
         <Title order={1} size="h2">
-          {auction.name}
+          {auction.title}
         </Title>
         <Text c="dimmed" mt={4}>
           Offered by <strong>{auction.sellerName}</strong>

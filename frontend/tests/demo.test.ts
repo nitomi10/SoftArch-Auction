@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createDemoApi, DEMO_STORAGE_KEY } from "../src/api/demo";
 import type { Api, AuctionInput } from "../src/api/types";
 import { buyerFee, COMMISSION_RATE } from "../src/lib/pricing";
@@ -32,7 +32,7 @@ let now: number;
 let api: Api;
 const demoLogin = () => api.login("demo@example.com", "demo1234");
 const input = (overrides: Partial<AuctionInput> = {}): AuctionInput => ({
-  name: "Test reading chair",
+  title: "Test reading chair",
   description: "Solid wood, carefully maintained.",
   startingPrice: 1000,
   bidIncrement: 100,
@@ -93,18 +93,18 @@ describe("persistent demo and authentication", () => {
     await expect(api.login("demo@example.com", "wrong")).rejects.toThrow("Incorrect");
     const user = await api.register("  New person ", " NEW@example.com ", "not-a-real-password");
     expect(user.email).toBe("new@example.com");
-    expect(user.name).toBe("New person");
+    expect(user.fullName).toBe("New person");
     expect(storage.getItem(DEMO_STORAGE_KEY)).not.toContain("not-a-real-password");
     const otherApi = createDemoApi({ storage, now: () => now });
     expect(await otherApi.me()).toEqual(user);
     await expect(api.register("Duplicate", "new@example.com", "another-password")).rejects.toThrow(
       "already exists",
     );
-    await expect(api.updateProfile({ name: "Person", email: "demo@example.com" })).rejects.toThrow(
-      "already exists",
-    );
+    await expect(
+      api.updateProfile({ fullName: "Person", email: "demo@example.com" }),
+    ).rejects.toThrow("already exists");
     await api.updateProfile({
-      name: "Updated",
+      fullName: "Updated",
       email: "updated@example.com",
       password: "new-demo-password",
     });
@@ -113,21 +113,11 @@ describe("persistent demo and authentication", () => {
     await expect(api.login("updated@example.com", "not-a-real-password")).rejects.toThrow(
       "Incorrect",
     );
-    expect((await api.login("updated@example.com", "new-demo-password")).name).toBe("Updated");
+    expect((await api.login("updated@example.com", "new-demo-password")).fullName).toBe("Updated");
   });
 
   it("sorts ending listings by live urgency, then upcoming starts, then recent ended lots", async () => {
-    const expected = [
-      "books",
-      "chair",
-      "speaker",
-      "print",
-      "tent",
-      "camera",
-      "lamp",
-      "vase",
-      "field-guide",
-    ];
+    const expected = [4, 1, 2, 3, 5, 7, 6, 8, 9];
     expect((await api.auctions()).map((lot) => lot.id)).toEqual(expected);
     expect((await api.auctions({ sort: "ending" })).map((lot) => lot.id)).toEqual(expected);
     const newest = await api.auctions({ sort: "newest" });
@@ -139,11 +129,11 @@ describe("persistent demo and authentication", () => {
       descending.map((lot) => lot.currentPrice).sort((a, b) => b - a),
     );
     await demoLogin();
-    await api.action("speaker", "cancel");
+    await api.action(2, "cancel");
     const afterCancellation = await api.auctions({ sort: "ending" });
     expect(afterCancellation.slice(0, 4).every((lot) => lot.status === "active")).toBe(true);
     expect(afterCancellation.slice(4, 6).every((lot) => lot.status === "upcoming")).toBe(true);
-    expect(afterCancellation[6].id).toBe("speaker");
+    expect(afterCancellation[6].id).toBe(2);
   });
 
   it("guards private operations and validates registration", async () => {
@@ -153,7 +143,7 @@ describe("persistent demo and authentication", () => {
       () => api.myAuctions(),
       () => api.myBids(),
       () => api.transfer("deposits", 100),
-      () => api.bid("chair", 17000),
+      () => api.bid(1, 17000),
       () => api.create(input()),
       () => api.deleteProfile(),
       () => api.suggest([]),
@@ -181,7 +171,7 @@ describe("persistent demo and authentication", () => {
     const legacy = '{"version":1,"legacy":"preserve"}';
     storage.setItem("auction-house.demo.v1", legacy);
     await api.me();
-    expect(DEMO_STORAGE_KEY).toBe("auction-house.demo.v2");
+    expect(DEMO_STORAGE_KEY).toBe("auction-house.demo.v3");
     expect(JSON.parse(storage.getItem(DEMO_STORAGE_KEY)!).version).toBe(2);
     expect(storage.getItem("auction-house.demo.v1")).toBe(legacy);
   });
@@ -191,7 +181,10 @@ describe("auctions, bids and settlement", () => {
   it("edits and deletes only upcoming owned auctions and validates atomically", async () => {
     await demoLogin();
     const lot = await api.create(input());
-    const updated = await api.update(lot.id, input({ name: "Updated chair", startingPrice: 2000 }));
+    const updated = await api.update(
+      lot.id,
+      input({ title: "Updated chair", startingPrice: 2000 }),
+    );
     expect(updated.currentPrice).toBe(2000);
     const before = storage.getItem(DEMO_STORAGE_KEY);
     await expect(api.update(lot.id, input({ bidIncrement: 0 }))).rejects.toThrow("Bid increment");
@@ -206,9 +199,9 @@ describe("auctions, bids and settlement", () => {
     await demoLogin();
     await api.action(lot.id, "delete");
     await expect(api.auction(lot.id)).rejects.toThrow("not found");
-    await expect(api.update("speaker", input())).rejects.toThrow("before they start");
-    await expect(api.action("speaker", "delete")).rejects.toThrow("before they start");
-    await expect(api.bid("speaker", 26000)).rejects.toThrow("own auction");
+    await expect(api.update(2, input())).rejects.toThrow("before they start");
+    await expect(api.action(2, "delete")).rejects.toThrow("before they start");
+    await expect(api.bid(2, 26000)).rejects.toThrow("own auction");
   });
 
   it("requires starting price plus increment and holds only the latest leading bid", async () => {
@@ -254,7 +247,7 @@ describe("auctions, bids and settlement", () => {
       await demoLogin();
       expect(COMMISSION_RATE).toBe(0.05);
       expect(buyerFee(amount)).toBe(fee);
-      await api.bid("books", amount);
+      await api.bid(4, amount);
       expect(await api.balance()).toEqual({ available: 180000 - reserved, locked: reserved });
       const transactions = await api.transactions();
       expect(transactions).toHaveLength(1);
@@ -263,7 +256,7 @@ describe("auctions, bids and settlement", () => {
         description: expect.stringContaining("Reserved bid and buyer fee"),
       });
       const saved = JSON.parse(storage.getItem(DEMO_STORAGE_KEY)!);
-      const user = saved.users.find((value: { id: string }) => value.id === "demo-user");
+      const user = saved.users.find((value: { id: number }) => value.id === 1);
       expect(user.balance.locked).toBe(reserved);
       expect(user.transactions[0].amount).toBe(-reserved);
     },
@@ -276,9 +269,9 @@ describe("auctions, bids and settlement", () => {
     await expect(api.bid(id, 1100)).rejects.toThrow("bid and buyer fee");
     expect(storage.getItem(DEMO_STORAGE_KEY)).toBe(before);
     await demoLogin();
-    await api.bid("books", 6501);
+    await api.bid(4, 6501);
     await buyer("next@example.com", 10000);
-    await api.bid("books", 7001);
+    await api.bid(4, 7001);
     expect(await api.balance()).toEqual({ available: 2648, locked: 7352 });
     await demoLogin();
     expect(await api.balance()).toEqual({ available: 180000, locked: 0 });
@@ -344,8 +337,8 @@ describe("auctions, bids and settlement", () => {
     now += 12000;
     expect((await api.auction(lot.id)).status).toBe("closed");
     expect(await api.balance()).toEqual({ available: 180000, locked: 0 });
-    await api.action("speaker", "close");
-    expect((await api.auction("speaker")).status).toBe("closed");
+    await api.action(2, "close");
+    expect((await api.auction(2)).status).toBe("closed");
     expect(await api.transactions()).toEqual([]);
   });
 
@@ -360,7 +353,7 @@ describe("auctions, bids and settlement", () => {
       status: "cancelled",
       sellerName: "Deleted account",
     });
-    await expect(api.auction("lamp")).rejects.toThrow("not found");
+    await expect(api.auction(6)).rejects.toThrow("not found");
     await api.login("buyer@example.com", "test-pass-123");
     expect(await api.balance()).toEqual({ available: 4000, locked: 0 });
   });

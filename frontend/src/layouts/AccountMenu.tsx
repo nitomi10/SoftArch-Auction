@@ -42,8 +42,8 @@ export function AccountMenu() {
       </Button>
       <Menu position="bottom-end" width={220}>
         <Menu.Target>
-          <UnstyledButton aria-label={`Account menu for ${user.name}`}>
-            <Avatar name={user.name} color="initials" />
+          <UnstyledButton aria-label={`Account menu for ${user.fullName}`}>
+            <Avatar name={user.fullName} color="initials" />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>

@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vite-plus/test";
 import { screen } from "@testing-library/react";
 import { AuctionCard } from "../src/components/AuctionCard";
@@ -12,7 +12,7 @@ describe("AuctionCard", () => {
   it("links the whole card through its title and avoids empty image sources", () => {
     const { container } = renderWithProviders(<AuctionCard auction={auction} />);
     const link = screen.getByRole("link", { name: /Oak & linen chair/ });
-    expect(link.getAttribute("href")).toBe("/auctions/chair");
+    expect(link.getAttribute("href")).toBe("/auctions/1");
     expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByText("Starting price")).toBeTruthy();
     expect(container.querySelector('img[src=""]')).toBeNull();

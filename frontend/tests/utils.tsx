@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { MantineProvider } from "@mantine/core";
 import { render } from "@testing-library/react";
@@ -6,10 +6,10 @@ import type { Auction } from "../src/api/types";
 import { theme } from "../src/theme";
 
 export const auction: Auction = {
-  id: "chair",
-  sellerId: "seller",
+  id: 1,
+  sellerId: 2,
   sellerName: "Demo seller",
-  name: "Oak & linen chair",
+  title: "Oak & linen chair",
   description: "An honest description.",
   startingPrice: 10000,
   currentPrice: 10000,

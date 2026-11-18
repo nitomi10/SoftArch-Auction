@@ -18,7 +18,7 @@ export default function RegisterPage() {
   const { user } = useSession();
   const register = useRegister();
   const form = useForm({
-    initialValues: { name: "", email: "", password: "" },
+    initialValues: { fullName: "", email: "", password: "" },
     validate: schemaResolver(registerSchema, { sync: true }),
   });
 
@@ -65,7 +65,7 @@ export default function RegisterPage() {
             autoComplete="name"
             maxLength={USER_NAME_MAX}
             withAsterisk
-            {...form.getInputProps("name")}
+            {...form.getInputProps("fullName")}
           />
           <TextInput
             label="Email"

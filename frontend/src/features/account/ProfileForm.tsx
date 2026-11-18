@@ -11,7 +11,7 @@ import { profileSchema } from "../auth/schemas";
 export function ProfileForm({ user }: { user: User }) {
   const update = useUpdateProfile();
   const form = useForm({
-    initialValues: { name: user.name, email: user.email, password: "" },
+    initialValues: { fullName: user.fullName, email: user.email, password: "" },
     validate: schemaResolver(profileSchema, { sync: true }),
   });
 
@@ -19,9 +19,9 @@ export function ProfileForm({ user }: { user: User }) {
     <form
       noValidate
       onSubmit={form.onSubmit((values) => {
-        const { name, email, password } = profileSchema.parse(values);
+        const { fullName, email, password } = profileSchema.parse(values);
         update.mutate(
-          { name, email, password: password || undefined },
+          { fullName, email, password: password || undefined },
           {
             onSuccess: () => {
               notifications.show({ color: "forest", message: "Your profile has been saved." });
@@ -44,7 +44,7 @@ export function ProfileForm({ user }: { user: User }) {
           autoComplete="name"
           maxLength={USER_NAME_MAX}
           withAsterisk
-          {...form.getInputProps("name")}
+          {...form.getInputProps("fullName")}
         />
         <TextInput
           label="Email"

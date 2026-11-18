@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+﻿import { useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { queryKeys } from "./queries";
@@ -22,8 +22,15 @@ export function useLogin() {
 export function useRegister() {
   const reset = useResetOnSessionChange();
   return useMutation({
-    mutationFn: ({ name, email, password }: { name: string; email: string; password: string }) =>
-      api.register(name, email, password),
+    mutationFn: ({
+      fullName,
+      email,
+      password,
+    }: {
+      fullName: string;
+      email: string;
+      password: string;
+    }) => api.register(fullName, email, password),
     onSuccess: reset,
   });
 }
@@ -77,7 +84,7 @@ export function useTransfer() {
   });
 }
 
-export function usePlaceBid(auctionId: string) {
+export function usePlaceBid(auctionId: number) {
   const queryClient = useQueryClient();
   const invalidateMoney = useInvalidateMoney();
   return useMutation({
@@ -91,7 +98,7 @@ export function usePlaceBid(auctionId: string) {
   });
 }
 
-export function useAuctionAction(auctionId: string) {
+export function useAuctionAction(auctionId: number) {
   const queryClient = useQueryClient();
   const invalidateMoney = useInvalidateMoney();
   return useMutation({
@@ -107,10 +114,10 @@ export function useAuctionAction(auctionId: string) {
   });
 }
 
-export function useRemoveImage(auctionId: string | undefined) {
+export function useRemoveImage(auctionId: number | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (imageId: string) => api.removeImage(auctionId!, imageId),
+    mutationFn: (imageId: number) => api.removeImage(auctionId!, imageId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.auctions }),
   });
 }
@@ -120,10 +127,10 @@ export function useSuggestDetails() {
 }
 
 interface SaveAuctionVariables {
-  id: string | undefined;
+  id: number | undefined;
   input: AuctionInput;
   files: File[];
-  onAuctionSaved: (id: string) => void;
+  onAuctionSaved: (id: number) => void;
   onImageUploaded: (file: File, image: AuctionImage) => void;
 }
 

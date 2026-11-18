@@ -1,6 +1,6 @@
-export interface User {
-  id: string;
-  name: string;
+﻿export interface User {
+  id: number;
+  fullName: string;
   email: string;
 }
 export interface Balance {
@@ -9,14 +9,14 @@ export interface Balance {
 }
 export type AuctionStatus = "upcoming" | "active" | "closed" | "cancelled";
 export interface AuctionImage {
-  id: string;
+  id: number;
   url: string;
 }
 export interface Auction {
-  id: string;
-  sellerId: string;
+  id: number;
+  sellerId: number;
   sellerName: string;
-  name: string;
+  title: string;
   description: string;
   startingPrice: number;
   bidIncrement: number;
@@ -30,19 +30,19 @@ export interface Auction {
   isLeading: boolean;
 }
 export interface Bid {
-  id: string;
+  id: number;
   amount: number;
   time: string;
   isMine: boolean;
 }
 export interface Transaction {
-  id: string;
+  id: number;
   amount: number;
   time: string;
   description: string;
 }
 export interface AuctionInput {
-  name: string;
+  title: string;
   description: string;
   startingPrice: number;
   bidIncrement: number;
@@ -66,27 +66,27 @@ export interface Filters {
 export interface Api {
   me(): Promise<User | null>;
   login(email: string, password: string): Promise<User>;
-  register(name: string, email: string, password: string): Promise<User>;
+  register(fullName: string, email: string, password: string): Promise<User>;
   logout(): Promise<void>;
-  updateProfile(input: { name: string; email: string; password?: string }): Promise<User>;
+  updateProfile(input: { fullName: string; email: string; password?: string }): Promise<User>;
   deleteProfile(): Promise<void>;
   balance(): Promise<Balance>;
   transfer(type: "deposits" | "withdrawals", amount: number): Promise<void>;
   transactions(): Promise<Transaction[]>;
   auctions(filters?: Filters): Promise<Auction[]>;
-  auction(id: string): Promise<Auction>;
+  auction(id: number): Promise<Auction>;
   myAuctions(): Promise<Auction[]>;
   myBids(): Promise<Auction[]>;
-  bids(id: string): Promise<Bid[]>;
-  bid(id: string, amount: number): Promise<void>;
+  bids(id: number): Promise<Bid[]>;
+  bid(id: number, amount: number): Promise<void>;
   create(input: AuctionInput): Promise<Auction>;
-  update(id: string, input: AuctionInput): Promise<Auction>;
-  action(id: string, action: "cancel" | "close" | "delete"): Promise<void>;
-  upload(id: string, file: File): Promise<AuctionImage>;
-  removeImage(id: string, imageId: string): Promise<void>;
-  suggest(files: File[]): Promise<{ name: string; description: string }>;
+  update(id: number, input: AuctionInput): Promise<Auction>;
+  action(id: number, action: "cancel" | "close" | "delete"): Promise<void>;
+  upload(id: number, file: File): Promise<AuctionImage>;
+  removeImage(id: number, imageId: number): Promise<void>;
+  suggest(files: File[]): Promise<{ title: string; description: string }>;
   subscribe(
-    id: string | null,
+    id: number | null,
     filters: Filters,
     onChange: () => void,
     onError: () => void,

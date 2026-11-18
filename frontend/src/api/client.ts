@@ -1,4 +1,4 @@
-import type { Api, Filters } from "./types";
+﻿import type { Api, Filters } from "./types";
 import { createDemoApi } from "./demo";
 import { ApiError } from "./errors";
 
@@ -38,7 +38,7 @@ function query(filters: Filters): string {
 
 export function createLiveApi(base = "/api"): Api {
   const root = base.replace(/\/+$/, "");
-  const path = (id: string) => `/auctions/${encodeURIComponent(id)}`;
+  const auctionPath = (id: number) => `/auctions/${id}`;
 
   async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
     let response: Response;
@@ -103,8 +103,8 @@ export function createLiveApi(base = "/api"): Api {
       }
     },
     login: (email, password) => request("/auth/login", "POST", { email, password }),
-    register: (name, email, password) =>
-      request("/auth/register", "POST", { name, email, password }),
+    register: (fullName, email, password) =>
+      request("/auth/register", "POST", { fullName, email, password }),
     logout: () => request("/auth/logout", "POST"),
     updateProfile: (input) => request("/users/me", "PUT", input),
     deleteProfile: () => request("/users/me", "DELETE"),
@@ -112,22 +112,23 @@ export function createLiveApi(base = "/api"): Api {
     transfer: (type, amount) => request(`/users/me/balance/${type}`, "POST", { amount }),
     transactions: () => request("/users/me/transactions"),
     auctions: async (filters = {}) => request(`/auctions${query(filters)}`),
-    auction: (id) => request(path(id)),
+    auction: (id) => request(auctionPath(id)),
     myAuctions: () => request("/users/me/auctions"),
     myBids: () => request("/users/me/bids"),
-    bids: (id) => request(`${path(id)}/bids`),
-    bid: (id, amount) => request(`${path(id)}/bids`, "POST", { amount }),
+    bids: (id) => request(`${auctionPath(id)}/bids`),
+    bid: (id, amount) => request(`${auctionPath(id)}/bids`, "POST", { amount }),
     create: (input) => request("/auctions", "POST", input),
-    update: (id, input) => request(path(id), "PUT", input),
+    update: (id, input) => request(auctionPath(id), "PUT", input),
     action: (id, action) =>
-      action === "delete" ? request(path(id), "DELETE") : request(`${path(id)}/${action}`, "POST"),
+      action === "delete"
+        ? request(auctionPath(id), "DELETE")
+        : request(`${auctionPath(id)}/${action}`, "POST"),
     upload: (id, file) => {
       const body = new FormData();
       body.append("file", file);
-      return request(`${path(id)}/images`, "POST", body);
+      return request(`${auctionPath(id)}/images`, "POST", body);
     },
-    removeImage: (id, imageId) =>
-      request(`${path(id)}/images/${encodeURIComponent(imageId)}`, "DELETE"),
+    removeImage: (id, imageId) => request(`${auctionPath(id)}/images/${imageId}`, "DELETE"),
     suggest: (files) => {
       const body = new FormData();
       files.forEach((file) => body.append("files", file));
@@ -137,7 +138,7 @@ export function createLiveApi(base = "/api"): Api {
       let events: EventSource;
       try {
         events = new EventSource(
-          `${root}${id === null ? `/auctions/events${query(filters)}` : `${path(id)}/events`}`,
+          `${root}${id === null ? `/auctions/events${query(filters)}` : `${auctionPath(id)}/events`}`,
           { withCredentials: true },
         );
       } catch {

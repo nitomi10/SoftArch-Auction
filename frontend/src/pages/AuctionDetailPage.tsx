@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router";
+﻿import { Link, useParams } from "react-router";
 import { Anchor, Badge, Grid, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { SimilarAuctions } from "../features/auction/SimilarAuctions";
 import { useLiveUpdates } from "../hooks/useLiveUpdates";
 
 export default function AuctionDetailPage() {
-  const { id = "" } = useParams();
+  const id = Number(useParams().id);
   const { user } = useSession();
   const auction = useQuery(auctionQuery(id));
   const live = useLiveUpdates(id);
@@ -44,7 +44,7 @@ export default function AuctionDetailPage() {
                 <ImageGallery
                   key={auction.data.id}
                   images={auction.data.images}
-                  name={auction.data.name}
+                  name={auction.data.title}
                 />
                 <Paper>
                   <Title order={2} size="h4" mb="sm">

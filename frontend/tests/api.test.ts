@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createLiveApi } from "../src/api/client";
 import type { Api, AuctionInput, Filters } from "../src/api/types";
 
 const auction: AuctionInput = {
-  name: "Walnut chair",
+  title: "Walnut chair",
   description: "Solid walnut.",
   startingPrice: 1000,
   bidIncrement: 100,
@@ -46,15 +46,15 @@ describe("live fetch contract", () => {
       invoke: (api) => api.register("Alex", "demo@example.com", "demo1234"),
       path: "/auth/register",
       method: "POST",
-      body: { name: "Alex", email: "demo@example.com", password: "demo1234" },
+      body: { fullName: "Alex", email: "demo@example.com", password: "demo1234" },
     },
     { name: "logout", invoke: (api) => api.logout(), path: "/auth/logout", method: "POST" },
     {
       name: "profile update",
-      invoke: (api) => api.updateProfile({ name: "Alex", email: "alex@example.com" }),
+      invoke: (api) => api.updateProfile({ fullName: "Alex", email: "alex@example.com" }),
       path: "/users/me",
       method: "PUT",
-      body: { name: "Alex", email: "alex@example.com" },
+      body: { fullName: "Alex", email: "alex@example.com" },
     },
     {
       name: "profile deletion",
@@ -84,7 +84,7 @@ describe("live fetch contract", () => {
       method: "GET",
     },
     { name: "list", invoke: (api) => api.auctions(), path: "/auctions", method: "GET" },
-    { name: "detail", invoke: (api) => api.auction("a/b"), path: "/auctions/a%2Fb", method: "GET" },
+    { name: "detail", invoke: (api) => api.auction(12), path: "/auctions/12", method: "GET" },
     {
       name: "my auctions",
       invoke: (api) => api.myAuctions(),
@@ -94,14 +94,14 @@ describe("live fetch contract", () => {
     { name: "my bids", invoke: (api) => api.myBids(), path: "/users/me/bids", method: "GET" },
     {
       name: "bid history",
-      invoke: (api) => api.bids("a/b"),
-      path: "/auctions/a%2Fb/bids",
+      invoke: (api) => api.bids(12),
+      path: "/auctions/12/bids",
       method: "GET",
     },
     {
       name: "bid",
-      invoke: (api) => api.bid("a/b", 1100),
-      path: "/auctions/a%2Fb/bids",
+      invoke: (api) => api.bid(12, 1100),
+      path: "/auctions/12/bids",
       method: "POST",
       body: { amount: 1100 },
     },
@@ -114,33 +114,33 @@ describe("live fetch contract", () => {
     },
     {
       name: "update",
-      invoke: (api) => api.update("a/b", auction),
-      path: "/auctions/a%2Fb",
+      invoke: (api) => api.update(12, auction),
+      path: "/auctions/12",
       method: "PUT",
       body: auction,
     },
     {
       name: "delete",
-      invoke: (api) => api.action("a/b", "delete"),
-      path: "/auctions/a%2Fb",
+      invoke: (api) => api.action(12, "delete"),
+      path: "/auctions/12",
       method: "DELETE",
     },
     {
       name: "cancel",
-      invoke: (api) => api.action("a/b", "cancel"),
-      path: "/auctions/a%2Fb/cancel",
+      invoke: (api) => api.action(12, "cancel"),
+      path: "/auctions/12/cancel",
       method: "POST",
     },
     {
       name: "close",
-      invoke: (api) => api.action("a/b", "close"),
-      path: "/auctions/a%2Fb/close",
+      invoke: (api) => api.action(12, "close"),
+      path: "/auctions/12/close",
       method: "POST",
     },
     {
       name: "remove image",
-      invoke: (api) => api.removeImage("a/b", "c/d"),
-      path: "/auctions/a%2Fb/images/c%2Fd",
+      invoke: (api) => api.removeImage(12, 34),
+      path: "/auctions/12/images/34",
       method: "DELETE",
     },
   ];
@@ -164,7 +164,7 @@ describe("live fetch contract", () => {
     expect(await api.transactions()).toEqual([]);
     expect(await api.myAuctions()).toEqual([]);
     expect(await api.myBids()).toEqual([]);
-    expect(await api.bids("chair")).toEqual([]);
+    expect(await api.bids(1)).toEqual([]);
   });
 
   it("serializes every supported filter, converts local dates to instants and omits frontend page", async () => {
@@ -213,9 +213,9 @@ describe("live fetch contract", () => {
   it("posts images under file and suggestions under repeated files fields, without a manual multipart boundary", async () => {
     const first = new File(["first"], "first.png", { type: "image/png" });
     const second = new File(["second"], "second.png", { type: "image/png" });
-    await api.upload("a/b", first);
+    await api.upload(12, first);
     const upload = fetchMock.mock.calls[0];
-    expect(upload[0]).toBe("/service/auctions/a%2Fb/images");
+    expect(upload[0]).toBe("/service/auctions/12/images");
     expect(upload[1]).toMatchObject({ method: "POST", credentials: "include", headers: undefined });
     expect((upload[1]?.body as FormData).get("file")).toBe(first);
     await api.suggest([first, second]);
@@ -249,7 +249,7 @@ describe("live error handling", () => {
           { status: 409 },
         ),
     );
-    await expect(api.bid("chair", 40000)).rejects.toMatchObject({
+    await expect(api.bid(1, 40000)).rejects.toMatchObject({
       status: 409,
       message: "Insufficient funds. Validation failed Choose a lower bid. Deposit demo funds.",
     });
@@ -323,10 +323,10 @@ describe("named server-sent events", () => {
     expect(failed).toHaveBeenCalledOnce();
   });
 
-  it("encodes a detail ID and omits unrelated list filters", () => {
+  it("builds the detail stream URL and omits unrelated list filters", () => {
     vi.stubGlobal("EventSource", FakeEventSource);
-    const stop = api.subscribe("a/b", { q: "not sent" }, vi.fn(), vi.fn());
-    expect(FakeEventSource.latest.url).toBe("/service/auctions/a%2Fb/events");
+    const stop = api.subscribe(12, { q: "not sent" }, vi.fn(), vi.fn());
+    expect(FakeEventSource.latest.url).toBe("/service/auctions/12/events");
     stop();
   });
 

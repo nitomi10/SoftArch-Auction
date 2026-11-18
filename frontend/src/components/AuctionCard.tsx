@@ -44,7 +44,7 @@ export function AuctionCard({ auction, extra }: AuctionCardProps) {
         )}
         <Title order={3} size="h4" lineClamp={2}>
           <Link to={`/auctions/${auction.id}`} className={classes.titleLink}>
-            {auction.name}
+            {auction.title}
           </Link>
         </Title>
         <Text size="sm" c="dimmed" lineClamp={3}>

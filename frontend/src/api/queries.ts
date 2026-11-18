@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+﻿import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import type { Auction, Filters } from "./types";
 
@@ -12,9 +12,9 @@ export const queryKeys = {
   transactions: ["transactions"] as const,
   auctions: ["auctions"] as const,
   auctionList: (filters: Filters) => ["auctions", "list", filters] as const,
-  auction: (id: string) => ["auctions", "detail", id] as const,
-  bids: (id: string) => ["auctions", "detail", id, "bids"] as const,
-  similar: (id: string, tags: string[]) => ["auctions", "similar", id, tags] as const,
+  auction: (id: number) => ["auctions", "detail", id] as const,
+  bids: (id: number) => ["auctions", "detail", id, "bids"] as const,
+  similar: (id: number, tags: string[]) => ["auctions", "similar", id, tags] as const,
   myAuctions: ["auctions", "mine"] as const,
   myBids: ["auctions", "my-bids"] as const,
 };
@@ -50,10 +50,10 @@ export const auctionListQuery = (filters: Filters) =>
     queryFn: () => api.auctions(filters),
   });
 
-export const auctionQuery = (id: string) =>
+export const auctionQuery = (id: number) =>
   queryOptions({ queryKey: queryKeys.auction(id), queryFn: () => api.auction(id) });
 
-export const bidsQuery = (id: string) =>
+export const bidsQuery = (id: number) =>
   queryOptions({ queryKey: queryKeys.bids(id), queryFn: () => api.bids(id) });
 
 export const similarQuery = (auction: Auction) =>

@@ -1,4 +1,4 @@
-import { Skeleton, Table } from "@mantine/core";
+﻿import { Skeleton, Table } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { bidsQuery } from "../../api/queries";
 import { EmptyState } from "../../components/EmptyState";
@@ -7,7 +7,7 @@ import { QueryError } from "../../components/QueryError";
 import { formatDate } from "../../lib/format";
 
 /** Anonymous bid history, newest first. */
-export function BidHistory({ auctionId }: { auctionId: string }) {
+export function BidHistory({ auctionId }: { auctionId: number }) {
   const bids = useQuery({
     ...bidsQuery(auctionId),
     select: (items) => items.toSorted((a, b) => Date.parse(b.time) - Date.parse(a.time)),

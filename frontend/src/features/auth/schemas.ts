@@ -9,7 +9,7 @@ export const loginSchema = z.object({
 });
 
 export const registerSchema = z.object({
-  name: z
+  fullName: z
     .string()
     .trim()
     .min(1, "Enter your name.")
@@ -18,7 +18,13 @@ export const registerSchema = z.object({
   password: z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),
 });
 
-export const profileSchema = registerSchema.extend({
+export const profileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(1, "Enter your name.")
+    .max(USER_NAME_MAX, `Use at most ${USER_NAME_MAX} characters.`),
+  email,
   password: z.union([
     z.literal(""),
     z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),

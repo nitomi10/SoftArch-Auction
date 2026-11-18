@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   Api,
   Auction,
   AuctionImage,
@@ -12,7 +12,7 @@ import { reservedAmount } from "../lib/pricing";
 import { ApiError } from "./errors";
 import { AUCTION_DESCRIPTION_MAX, AUCTION_NAME_MAX, IMAGE_MAX_BYTES } from "../lib/limits";
 
-export const DEMO_STORAGE_KEY = "auction-house.demo.v2";
+export const DEMO_STORAGE_KEY = "auction-house.demo.v3";
 const DEMO_HASH = "837b914c5563a61016876a40cdf60c91398bff8b4dcfdf75019af184e4b82875";
 
 interface Account extends User {
@@ -22,8 +22,8 @@ interface Account extends User {
   transactions: Transaction[];
 }
 interface StoredBid {
-  id: string;
-  userId: string;
+  id: number;
+  userId: number;
   amount: number;
   time: string;
 }
@@ -32,13 +32,19 @@ interface Lot extends Omit<Auction, "isLeading"> {
 }
 interface State {
   version: 2;
-  userId: string | null;
+  userId: number | null;
   users: Account[];
   lots: Lot[];
 }
 interface DemoOptions {
   storage?: Storage;
   now?: () => number;
+}
+
+let idSequence = 0;
+/** Demo-only numeric id generator; unique across page reloads of the persisted state. */
+function newId(): number {
+  return Date.now() * 1000 + (idSequence++ % 1000);
 }
 
 /** Mirrors the live API's status codes so retry and error handling behave the same. */
@@ -74,7 +80,7 @@ async function digest(password: string, salt: string): Promise<string> {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 function userView(account: Account): User {
-  return { id: account.id, name: account.name, email: account.email };
+  return { id: account.id, fullName: account.fullName, email: account.email };
 }
 function reservation(amount: number): number {
   const total = reservedAmount(amount);
@@ -103,8 +109,8 @@ function illustration(category: string, index: number): string {
 function seed(now: number): State {
   const users: Account[] = [
     {
-      id: "demo-user",
-      name: "Alex Morgan",
+      id: 1,
+      fullName: "Alex Morgan",
       email: "demo@example.com",
       salt: "auction-demo",
       passwordHash: DEMO_HASH,
@@ -112,8 +118,8 @@ function seed(now: number): State {
       transactions: [],
     },
     {
-      id: "studio-user",
-      name: "Mira Studio",
+      id: 2,
+      fullName: "Mira Studio",
       email: "studio@example.test",
       salt: "",
       passwordHash: "",
@@ -121,8 +127,8 @@ function seed(now: number): State {
       transactions: [],
     },
     {
-      id: "collector-user",
-      name: "Dániel Varga",
+      id: 3,
+      fullName: "Dániel Varga",
       email: "collector@example.test",
       salt: "",
       passwordHash: "",
@@ -131,6 +137,11 @@ function seed(now: number): State {
     },
   ];
   const hour = 3600000;
+  const sellerIds: Record<string, number> = {
+    "demo-user": 1,
+    "studio-user": 2,
+    "collector-user": 3,
+  };
   const definitions: [string, string, string, string, number, number, number, number, string][] = [
     [
       "chair",
@@ -233,11 +244,11 @@ function seed(now: number): State {
     ],
   ];
   const lots: Lot[] = definitions.map(
-    ([id, name, description, tag, startingPrice, bidIncrement, start, end, sellerId], index) => ({
-      id,
-      sellerId,
-      sellerName: users.find((user) => user.id === sellerId)!.name,
-      name,
+    ([, title, description, tag, startingPrice, bidIncrement, start, end, seller], index) => ({
+      id: index + 1,
+      sellerId: sellerIds[seller],
+      sellerName: users.find((user) => user.id === sellerIds[seller])!.fullName,
+      title,
       description,
       startingPrice,
       bidIncrement,
@@ -246,14 +257,14 @@ function seed(now: number): State {
       endsAt: new Date(now + end * hour).toISOString(),
       status: end < 0 ? "closed" : start > 0 ? "upcoming" : "active",
       tags: [tag],
-      images: [{ id: `seed-${id}`, url: illustration(tag, index) }],
+      images: [{ id: index + 1, url: illustration(tag, index) }],
       bidCount: 0,
       bids: [],
     }),
   );
   lots[0].bids.push({
-    id: "seed-bid",
-    userId: "collector-user",
+    id: 1,
+    userId: 3,
     amount: 16000,
     time: new Date(now - hour).toISOString(),
   });
@@ -301,7 +312,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
       fail("Please sign in to continue.", 401)
     );
   }
-  function lotById(state: State, id: string): Lot {
+  function lotById(state: State, id: number): Lot {
     return state.lots.find((lot) => lot.id === id) || fail("Auction not found.", 404);
   }
   function owned(state: State, lot: Lot): Account {
@@ -316,7 +327,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
   }
   function entry(user: Account, amount: number, description: string, time: number): void {
     user.transactions.unshift({
-      id: crypto.randomUUID(),
+      id: newId(),
       amount,
       description,
       time: new Date(time).toISOString(),
@@ -330,15 +341,15 @@ export function createDemoApi(options: DemoOptions = {}): Api {
       buyer.balance.locked -= reserved;
       if (cancel) {
         buyer.balance.available += reserved;
-        entry(buyer, reserved, `Reservation released (cancelled): ${lot.name}`, time);
+        entry(buyer, reserved, `Reservation released (cancelled): ${lot.title}`, time);
       } else {
         const seller = state.users.find((user) => user.id === lot.sellerId)!;
         const fee = reserved - leader.amount;
         seller.balance.available += leader.amount;
-        entry(buyer, reserved, `Reservation applied to purchase: ${lot.name}`, time);
-        entry(buyer, -leader.amount, `Won: ${lot.name}`, time);
-        if (fee) entry(buyer, -fee, `Buyer fee: ${lot.name}`, time);
-        entry(seller, leader.amount, `Sale: ${lot.name}`, time);
+        entry(buyer, reserved, `Reservation applied to purchase: ${lot.title}`, time);
+        entry(buyer, -leader.amount, `Won: ${lot.title}`, time);
+        if (fee) entry(buyer, -fee, `Buyer fee: ${lot.title}`, time);
+        entry(seller, leader.amount, `Sale: ${lot.title}`, time);
       }
     }
     lot.status = cancel ? "cancelled" : "closed";
@@ -413,9 +424,9 @@ export function createDemoApi(options: DemoOptions = {}): Api {
     return { ...auction, isLeading: !!state.userId && lot.bids.at(-1)?.userId === state.userId };
   }
   function inputValid(input: AuctionInput): AuctionInput {
-    const name = input.name.trim();
+    const title = input.title.trim();
     const description = input.description.trim();
-    if (!name || name.length > AUCTION_NAME_MAX)
+    if (!title || title.length > AUCTION_NAME_MAX)
       fail(`Auction title must contain 1–${AUCTION_NAME_MAX} characters.`);
     if (!description || description.length > AUCTION_DESCRIPTION_MAX)
       fail("Description must contain 1–5,000 characters.");
@@ -434,7 +445,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
     )
       fail("Use up to 10 tags of 1–40 characters.");
     return {
-      name,
+      title,
       description,
       startingPrice: input.startingPrice,
       bidIncrement: input.bidIncrement,
@@ -453,7 +464,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
     const lots = state.lots.filter((lot) => {
       if (
         q &&
-        !`${lot.name} ${lot.description} ${lot.tags.join(" ")}`.toLocaleLowerCase().includes(q)
+        !`${lot.title} ${lot.description} ${lot.tags.join(" ")}`.toLocaleLowerCase().includes(q)
       )
         return false;
       if (filters.status && lot.status !== filters.status) return false;
@@ -526,8 +537,8 @@ export function createDemoApi(options: DemoOptions = {}): Api {
         return userView(current);
       });
     },
-    async register(name, email, password) {
-      const normalizedName = displayName(name);
+    async register(fullName, email, password) {
+      const normalizedFullName = displayName(fullName);
       const normalizedEmail = emailAddress(email);
       passwordValid(password);
       const salt = crypto.randomUUID();
@@ -536,8 +547,8 @@ export function createDemoApi(options: DemoOptions = {}): Api {
         if (state.users.some((user) => user.email === normalizedEmail))
           fail("A demo account with this email already exists.", 409);
         const user: Account = {
-          id: crypto.randomUUID(),
-          name: normalizedName,
+          id: newId(),
+          fullName: normalizedFullName,
           email: normalizedEmail,
           salt,
           passwordHash,
@@ -556,7 +567,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
     },
     async updateProfile(input) {
       const candidate = account(read());
-      const name = displayName(input.name);
+      const fullName = displayName(input.fullName);
       const email = emailAddress(input.email);
       let passwordHash: string | undefined;
       if (input.password) {
@@ -568,11 +579,11 @@ export function createDemoApi(options: DemoOptions = {}): Api {
         if (user.id !== candidate.id) fail("Your demo session changed. Please try again.");
         if (state.users.some((other) => other.id !== user.id && other.email === email))
           fail("A demo account with this email already exists.", 409);
-        Object.assign(user, { name, email }, passwordHash ? { passwordHash } : {});
+        Object.assign(user, { fullName: fullName, email }, passwordHash ? { passwordHash } : {});
         state.lots
           .filter((lot) => lot.sellerId === user.id)
           .forEach((lot) => {
-            lot.sellerName = name;
+            lot.sellerName = fullName;
           });
         return userView(user);
       });
@@ -677,15 +688,15 @@ export function createDemoApi(options: DemoOptions = {}): Api {
           entry(
             previousUser,
             previousTotal,
-            `Reservation released (${previousUser.id === user.id ? "bid raised" : "outbid"}): ${lot.name}`,
+            `Reservation released (${previousUser.id === user.id ? "bid raised" : "outbid"}): ${lot.title}`,
             clock(),
           );
         }
         user.balance.available -= total;
         user.balance.locked += total;
-        entry(user, -total, `Reserved bid and buyer fee: ${lot.name}`, clock());
+        entry(user, -total, `Reserved bid and buyer fee: ${lot.title}`, clock());
         lot.bids.push({
-          id: crypto.randomUUID(),
+          id: newId(),
           userId: user.id,
           amount,
           time: new Date(clock()).toISOString(),
@@ -700,9 +711,9 @@ export function createDemoApi(options: DemoOptions = {}): Api {
         const user = account(state);
         const lot: Lot = {
           ...valid,
-          id: crypto.randomUUID(),
+          id: newId(),
           sellerId: user.id,
-          sellerName: user.name,
+          sellerName: user.fullName,
           currentPrice: valid.startingPrice,
           status: "upcoming",
           bidCount: 0,
@@ -746,7 +757,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
       for (let offset = 0; offset < bytes.length; offset += 8192)
         binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
       const image: AuctionImage = {
-        id: crypto.randomUUID(),
+        id: newId(),
         url: `data:image/png;base64,${btoa(binary)}`,
       };
       return change((state) => {
@@ -775,7 +786,7 @@ export function createDemoApi(options: DemoOptions = {}): Api {
           .trim()
           .slice(0, 80) || "A thoughtfully collected object";
       return {
-        name: subject.charAt(0).toUpperCase() + subject.slice(1),
+        title: subject.charAt(0).toUpperCase() + subject.slice(1),
         description: `Demo suggestion (not AI-generated): ${subject}. Add the item's condition, dimensions and collection details before publishing.`,
       };
     },
