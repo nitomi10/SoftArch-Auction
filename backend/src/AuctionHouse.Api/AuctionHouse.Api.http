@@ -1,0 +1,5 @@
+﻿@AuctionHouse.Api_HostAddress = https://localhost:7084
+
+POST {{AuctionHouse.Api_HostAddress}}/logout
+
+###
