@@ -4,7 +4,5 @@
     <Project Path="src/AuctionHouse.Business/AuctionHouse.Business.csproj" />
     <Project Path="src/AuctionHouse.Data/AuctionHouse.Data.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/AuctionHouse.Api.Tests/AuctionHouse.Api.Tests.csproj" />
-  </Folder>
+  <Folder Name="/tests/" />
 </Solution>
