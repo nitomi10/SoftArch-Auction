@@ -10,6 +10,8 @@ public sealed class Bid
 
     public decimal Amount { get; set; }
 
+    public DateTime PlacedAt { get; set; }
+
     public ApplicationUser Buyer { get; set; } = null!;
 
     public Auction Auction { get; set; } = null!;

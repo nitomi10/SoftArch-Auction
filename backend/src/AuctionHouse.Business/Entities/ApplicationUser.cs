@@ -13,4 +13,6 @@ public sealed class ApplicationUser : IdentityUser<long>
     public ICollection<Auction> Auctions { get; } = [];
 
     public ICollection<Bid> Bids { get; } = [];
+
+    public ICollection<ExternalPayment> ExternalPayments { get; } = [];
 }

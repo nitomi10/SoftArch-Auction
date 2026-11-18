@@ -14,6 +14,7 @@ public sealed class BidConfiguration : IEntityTypeConfiguration<Bid>
         builder.Property(bid => bid.BuyerUserId).HasColumnName("buyer_user_id").IsRequired();
         builder.Property(bid => bid.AuctionId).HasColumnName("auction_id").IsRequired();
         builder.Property(bid => bid.Amount).HasColumnName("amount").HasPrecision(18, 2);
+        builder.Property(bid => bid.PlacedAt).HasColumnName("placed_at").IsRequired();
 
         builder.HasOne(bid => bid.Buyer)
             .WithMany(user => user.Bids)

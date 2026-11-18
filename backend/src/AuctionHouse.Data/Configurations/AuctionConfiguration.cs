@@ -12,7 +12,7 @@ public sealed class AuctionConfiguration : IEntityTypeConfiguration<Auction>
         builder.HasKey(auction => auction.AuctionId);
         builder.Property(auction => auction.AuctionId).HasColumnName("auction_id").ValueGeneratedOnAdd();
         builder.Property(auction => auction.SellerUserId).HasColumnName("seller_user_id").IsRequired();
-        builder.Property(auction => auction.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
+        builder.Property(auction => auction.Title).HasColumnName("name").HasMaxLength(200).IsRequired();
         builder.Property(auction => auction.Description).HasColumnName("description").IsRequired();
         builder.Property(auction => auction.StartDate).HasColumnName("start_date").IsRequired();
         builder.Property(auction => auction.EndDate).HasColumnName("end_date").IsRequired();
@@ -20,7 +20,6 @@ public sealed class AuctionConfiguration : IEntityTypeConfiguration<Auction>
         builder.Property(auction => auction.MinIncrement).HasColumnName("min_increment").HasPrecision(18, 2);
         builder.Property(auction => auction.Cancellation).HasColumnName("cancellation");
         builder.Property(auction => auction.EarlyCompletion).HasColumnName("early_completion");
-        builder.Property(auction => auction.LastBid).HasColumnName("last_bid").HasPrecision(18, 2);
 
         builder.HasOne(auction => auction.Seller)
             .WithMany(user => user.Auctions)

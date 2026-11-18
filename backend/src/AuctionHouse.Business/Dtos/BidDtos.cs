@@ -2,6 +2,12 @@ namespace AuctionHouse.Business.Dtos;
 
 public sealed record PlaceBidDto(decimal Amount);
 
+public sealed record BidItemDto(
+    long Id,
+    decimal Amount,
+    DateTime Time,
+    bool IsMine);
+
 public sealed record BidDto(
     long BidId,
     long AuctionId,

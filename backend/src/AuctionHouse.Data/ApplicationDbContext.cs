@@ -17,6 +17,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
 
     public DbSet<Media> Media => Set<Media>();
 
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<AuctionTag> AuctionTags => Set<AuctionTag>();
+
+    public DbSet<ExternalPayment> ExternalPayments => Set<ExternalPayment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

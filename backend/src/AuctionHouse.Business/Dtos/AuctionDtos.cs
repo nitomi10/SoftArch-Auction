@@ -1,8 +1,36 @@
 namespace AuctionHouse.Business.Dtos;
 
+public sealed record AuctionImageDto(long Id, string Url);
+
+public sealed record AuctionDto(
+    long Id,
+    long SellerId,
+    string SellerName,
+    string Title,
+    string Description,
+    decimal StartingPrice,
+    decimal BidIncrement,
+    decimal CurrentPrice,
+    DateTime StartsAt,
+    DateTime EndsAt,
+    string Status,
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<AuctionImageDto> Images,
+    int BidCount,
+    bool IsLeading);
+
+public sealed record AuctionInputDto(
+    string Title,
+    string Description,
+    decimal StartingPrice,
+    decimal BidIncrement,
+    DateTime StartsAt,
+    DateTime EndsAt,
+    IReadOnlyList<string> Tags);
+
 public sealed record AuctionSummaryDto(
     long AuctionId,
-    string Name,
+    string Title,
     string Description,
     DateTime StartDate,
     DateTime EndDate,
@@ -15,7 +43,7 @@ public sealed record AuctionSummaryDto(
 public sealed record AuctionDetailsDto(
     long AuctionId,
     long SellerUserId,
-    string Name,
+    string Title,
     string Description,
     DateTime StartDate,
     DateTime EndDate,
@@ -26,7 +54,7 @@ public sealed record AuctionDetailsDto(
     IReadOnlyList<long> MediaIds);
 
 public sealed record CreateAuctionDto(
-    string Name,
+    string Title,
     string Description,
     DateTime StartDate,
     DateTime EndDate,
@@ -35,10 +63,10 @@ public sealed record CreateAuctionDto(
     IReadOnlyList<Stream> Images,
     bool UseAi);
 
-public sealed record ListingSuggestion(string Name, string Description);
+public sealed record ListingSuggestion(string Title, string Description);
 
 public sealed record UpdateAuctionDto(
-    string Name,
+    string Title,
     string Description,
     DateTime StartDate,
     DateTime EndDate,

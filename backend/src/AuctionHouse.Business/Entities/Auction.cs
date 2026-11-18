@@ -6,7 +6,7 @@ public sealed class Auction
 
     public long SellerUserId { get; set; }
 
-    public required string Name { get; set; }
+    public required string Title { get; set; }
 
     public required string Description { get; set; }
 
@@ -22,11 +22,11 @@ public sealed class Auction
 
     public bool EarlyCompletion { get; set; }
 
-    public decimal? LastBid { get; set; }
-
     public ApplicationUser Seller { get; set; } = null!;
 
     public ICollection<Bid> Bids { get; } = [];
 
     public ICollection<Media> Media { get; } = [];
+
+    public ICollection<AuctionTag> AuctionTags { get; } = [];
 }
