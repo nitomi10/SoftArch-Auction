@@ -1,14 +1,32 @@
 namespace AuctionHouse.Business.Dtos;
 
-public sealed record ProfileDto(
-    long UserId,
-    string FullName,
+public record RegisterDto(
     string Email,
-    decimal Balance,
-    decimal Hold);
+    string Password,
+    string FullName);
 
-public sealed record UpdateProfileDto(
+public sealed record LoginDto(
+    string Email,
+    string Password,
+    bool RememberMe = false);
+
+public sealed record ChangePasswordDto(
+    string OldPassword,
+    string NewPassword);
+
+public sealed record UserDto(
+    long Id,
     string FullName,
     string Email);
+
+public sealed record BalanceDto(
+    decimal Available,
+    decimal Locked);
+
+public sealed record TransactionDto(
+    long Id,
+    decimal Amount,
+    DateTime Time,
+    string Description);
 
 public sealed record BalanceChangeDto(decimal Amount);

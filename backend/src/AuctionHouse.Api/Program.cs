@@ -1,8 +1,5 @@
-using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Services;
 using AuctionHouse.Data;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,19 +23,9 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.MapIdentityApi<ApplicationUser>();
-app.MapPost("/logout", async (SignInManager<ApplicationUser> signInManager, [FromBody] object empty) =>
-{
-    if (empty != null)
-    {
-        await signInManager.SignOutAsync();
-        return Results.Ok();
-    }
-    return Results.Unauthorized();
-}).RequireAuthorization();
-
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

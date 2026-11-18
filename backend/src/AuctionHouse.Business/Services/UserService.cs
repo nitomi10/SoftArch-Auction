@@ -13,27 +13,28 @@ public sealed class UserService : IUserService
     {
     }
 
-    public Task<ProfileDto?> GetProfileAsync(long userId, CancellationToken cancellationToken) =>
+    public Task<UserDto?> GetUserAsync(long userId, CancellationToken cancellationToken)
+    {
         throw new NotImplementedException();
+    }
 
-    public Task<ProfileDto> UpdateProfileAsync(
-        long userId,
-        UpdateProfileDto request,
-        CancellationToken cancellationToken) =>
+    public Task<UserDto> UpdateUserAsync(long userId, UserDto user, CancellationToken cancellationToken)
+    {
         throw new NotImplementedException();
+    }
 
-    public Task DeleteAccountAsync(long userId, CancellationToken cancellationToken) =>
+    public Task DeleteUserAsync(long userId, CancellationToken cancellationToken)
+    {
         throw new NotImplementedException();
+    }
 
-    public Task<ProfileDto> DepositAsync(
-        long userId,
-        BalanceChangeDto request,
-        CancellationToken cancellationToken) =>
+    public Task<BalanceDto> DepositAsync(long userId, BalanceChangeDto deposit, CancellationToken cancellationToken)
+    {
         throw new NotImplementedException();
+    }
 
-    public Task<ProfileDto> WithdrawAsync(
-        long userId,
-        BalanceChangeDto request,
-        CancellationToken cancellationToken) =>
+    public Task<BalanceDto> WithdrawAsync(long userId, BalanceChangeDto withdraw, CancellationToken cancellationToken)
+    {
         throw new NotImplementedException();
+    }
 }

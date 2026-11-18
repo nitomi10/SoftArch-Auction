@@ -5,6 +5,5 @@ namespace AuctionHouse.Business.Mapping;
 
 public static class UserMappingExtensions
 {
-    public static ProfileDto ToProfileDto(this ApplicationUser user) =>
-        throw new NotImplementedException();
+    public static UserDto ToUserDto(this ApplicationUser user) => new(user.Id, user.FullName, user.Email!);
 }

@@ -4,22 +4,22 @@ namespace AuctionHouse.Business.Services;
 
 public interface IUserService
 {
-    Task<ProfileDto?> GetProfileAsync(long userId, CancellationToken cancellationToken);
+    Task<UserDto?> GetUserAsync(long userId, CancellationToken cancellationToken);
 
-    Task<ProfileDto> UpdateProfileAsync(
+    Task<UserDto> UpdateUserAsync(
         long userId,
-        UpdateProfileDto request,
+        UserDto user,
         CancellationToken cancellationToken);
 
-    Task DeleteAccountAsync(long userId, CancellationToken cancellationToken);
+    Task DeleteUserAsync(long userId, CancellationToken cancellationToken);
 
-    Task<ProfileDto> DepositAsync(
+    Task<BalanceDto> DepositAsync(
         long userId,
-        BalanceChangeDto request,
+        BalanceChangeDto deposit,
         CancellationToken cancellationToken);
 
-    Task<ProfileDto> WithdrawAsync(
+    Task<BalanceDto> WithdrawAsync(
         long userId,
-        BalanceChangeDto request,
+        BalanceChangeDto withdraw,
         CancellationToken cancellationToken);
 }
