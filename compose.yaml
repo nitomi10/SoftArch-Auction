@@ -19,6 +19,9 @@ services:
   #   #   context: backend
   #   #   dockerfile: Dockerfile
   #   restart: unless-stopped
+  #   environment:
+  #   - AWS_ACCESS_KEY_ID=${GARAGE_DEFAULT_ACCESS_KEY}
+  #   - AWS_SECRET_ACCESS_KEY=${GARAGE_DEFAULT_SECRET_KEY}
   #   networks:
   #   - api
   #   - storage
