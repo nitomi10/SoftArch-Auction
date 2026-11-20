@@ -12,7 +12,13 @@ public sealed class ExternalPaymentConfiguration : IEntityTypeConfiguration<Exte
         builder.HasKey(ep => ep.PaymentId);
         builder.Property(ep => ep.PaymentId).HasColumnName("payment_id").ValueGeneratedOnAdd();
         builder.Property(ep => ep.UserId).HasColumnName("user_id").IsRequired();
-        builder.Property(ep => ep.Type).HasColumnName("type").HasMaxLength(20).IsRequired();
+        builder.Property(ep => ep.Type)
+            .HasColumnName("type")
+            .HasMaxLength(20)
+            .HasConversion(
+                type => type.ToString().ToUpperInvariant(),
+                value => Enum.Parse<ExternalPaymentType>(value, ignoreCase: true))
+            .IsRequired();
         builder.Property(ep => ep.Amount).HasColumnName("amount").HasPrecision(18, 2);
         builder.Property(ep => ep.CreatedAt).HasColumnName("created_at").IsRequired();
 

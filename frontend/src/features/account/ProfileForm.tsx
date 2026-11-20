@@ -5,7 +5,7 @@ import { isDemo } from "../../api/client";
 import { useUpdateProfile } from "../../api/mutations";
 import type { User } from "../../api/types";
 import { QueryError } from "../../components/QueryError";
-import { PASSWORD_MIN, USER_NAME_MAX } from "../../lib/limits";
+import { PASSWORD_HINT, USER_NAME_MAX } from "../../lib/limits";
 import { profileSchema } from "../auth/schemas";
 
 export function ProfileForm({ user }: { user: User }) {
@@ -55,7 +55,7 @@ export function ProfileForm({ user }: { user: User }) {
         />
         <PasswordInput
           label="New password"
-          description={`Leave empty to keep your current password. At least ${PASSWORD_MIN} characters.`}
+          description={`Leave empty to keep your current password. ${PASSWORD_HINT}`}
           autoComplete="new-password"
           {...form.getInputProps("password")}
         />

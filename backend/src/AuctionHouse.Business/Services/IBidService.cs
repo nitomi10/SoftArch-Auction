@@ -10,11 +10,9 @@ public interface IBidService
         PlaceBidDto request,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<BidHistoryItemDto>> GetAuctionHistoryAsync(
+    /// <summary><paramref name="viewerUserId"/> sets <see cref="BidDto.IsMine"/>.</summary>
+    Task<IReadOnlyList<BidDto>> GetAuctionHistoryAsync(
         long auctionId,
-        CancellationToken cancellationToken);
-
-    Task<IReadOnlyList<MyBidDto>> GetByBuyerAsync(
-        long buyerUserId,
+        long? viewerUserId,
         CancellationToken cancellationToken);
 }

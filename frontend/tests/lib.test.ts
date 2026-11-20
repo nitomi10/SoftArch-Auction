@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import dayjs from "dayjs";
 import { loginSchema, profileSchema, registerSchema } from "../src/features/auth/schemas";
 import { auctionSchema, toAuctionInput, toFormValues } from "../src/features/editor/auctionSchema";
@@ -71,11 +71,11 @@ describe("filters", () => {
 describe("auction schema", () => {
   const valid = {
     ...toFormValues(undefined, dayjs().add(1, "day")),
-    name: "Chair",
+    title: "Chair",
     description: "Sturdy oak chair.",
   };
 
-  it("accepts a complete new auction but requires a name and description", () => {
+  it("accepts a complete new auction but requires a title and description", () => {
     expect(auctionSchema.safeParse(valid).success).toBe(true);
     expect(auctionSchema.safeParse(toFormValues()).success).toBe(false);
   });
@@ -99,7 +99,7 @@ describe("auction schema", () => {
 
   it("sends trimmed, unique tags and UTC instants to the API", () => {
     const input = toAuctionInput(
-      auctionSchema.parse({ ...valid, name: " Chair ", tags: ["Books", " Books", ""] }),
+      auctionSchema.parse({ ...valid, title: " Chair ", tags: ["Books", " Books", ""] }),
     );
     expect(input.title).toBe("Chair");
     expect(input.tags).toEqual(["Books"]);
@@ -110,18 +110,28 @@ describe("auction schema", () => {
 describe("account schemas", () => {
   it("validates sign-in and registration input", () => {
     expect(loginSchema.safeParse({ email: "nope", password: "x" }).success).toBe(false);
-    expect(
-      registerSchema.safeParse({
-        fullName: "Ada Lovelace",
-        email: "ada@example.com",
-        password: "short",
-      }).success,
-    ).toBe(false);
+    const account = { fullName: "Ada Lovelace", email: "ada@example.com" };
+    expect(registerSchema.safeParse({ ...account, password: "short" }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...account, password: "Correct-Horse-9" }).success).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ["too short", "Abc-1234"],
+    ["no lowercase", "CORRECT-HORSE-9"],
+    ["no uppercase", "correct-horse-9"],
+    ["no digit", "Correct-Horse-X"],
+    ["no symbol", "CorrectHorse9X"],
+  ])("rejects passwords Identity would reject (%s)", (_reason, password) => {
+    const account = { fullName: "Ada Lovelace", email: "ada@example.com" };
+    expect(registerSchema.safeParse({ ...account, password }).success).toBe(false);
   });
 
   it("lets the profile keep the current password", () => {
     const profile = { fullName: "Ada", email: "ada@example.com" };
     expect(profileSchema.safeParse({ ...profile, password: "" }).success).toBe(true);
     expect(profileSchema.safeParse({ ...profile, password: "short" }).success).toBe(false);
+    expect(profileSchema.safeParse({ ...profile, password: "Correct-Horse-9" }).success).toBe(true);
   });
 });

@@ -5,16 +5,17 @@ namespace AuctionHouse.Data.Repositories;
 
 public sealed class MediaRepository : IMediaRepository
 {
+    private readonly ApplicationDbContext _dbContext;
+
     public MediaRepository(ApplicationDbContext dbContext)
     {
+        _dbContext = dbContext;
     }
 
-    public Task<Media?> GetByIdAsync(long mediaId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Media?> GetByIdAsync(long mediaId, CancellationToken cancellationToken) =>
+        await _dbContext.Media.FindAsync([mediaId], cancellationToken);
 
-    public void Add(Media media) =>
-        throw new NotImplementedException();
+    public void Add(Media media) => _dbContext.Media.Add(media);
 
-    public void Delete(Media media) =>
-        throw new NotImplementedException();
+    public void Delete(Media media) => _dbContext.Media.Remove(media);
 }

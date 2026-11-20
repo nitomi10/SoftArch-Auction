@@ -1,4 +1,4 @@
-﻿import type { Api, Filters } from "./types";
+import type { Api, Filters } from "./types";
 import { createDemoApi } from "./demo";
 import { ApiError } from "./errors";
 
@@ -16,16 +16,23 @@ function query(filters: Filters): string {
     "status",
     "tags",
     "tagMode",
-    "startsFrom",
-    "startsTo",
-    "endsFrom",
-    "endsTo",
+    "startsAfter",
+    "endsBefore",
     "sort",
   ];
   for (const key of keys) {
     let value = filters[key];
     if (value === undefined || value === "") continue;
-    if (["startsFrom", "startsTo", "endsFrom", "endsTo"].includes(key)) {
+    if (key === "tags") {
+      // The API takes repeated parameters: tags=a&tags=b.
+      for (const tag of value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean))
+        params.append(key, tag);
+      continue;
+    }
+    if (key === "startsAfter" || key === "endsBefore") {
       const time = Date.parse(value);
       if (!Number.isFinite(time)) throw new ApiError(`Invalid date filter: ${key}.`, 0);
       value = new Date(time).toISOString();

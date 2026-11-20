@@ -1,4 +1,4 @@
-﻿import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 import type { Auction, Filters } from "./types";
 
@@ -60,7 +60,7 @@ export const similarQuery = (auction: Auction) =>
   queryOptions({
     queryKey: queryKeys.similar(auction.id, auction.tags),
     queryFn: async () =>
-      (await api.auctions({ tags: auction.tags.join(","), tagMode: "or" }))
+      (await api.auctions({ tags: auction.tags.join(","), tagMode: "any" }))
         .filter((item) => item.id !== auction.id)
         .slice(0, 3),
     enabled: auction.tags.length > 0,

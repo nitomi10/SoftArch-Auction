@@ -9,6 +9,7 @@ public sealed class BidService : IBidService
         IAuctionRepository auctionRepository,
         IBidRepository bidRepository,
         IUserRepository userRepository,
+        IAuctionEventStream eventStream,
         IUnitOfWork unitOfWork)
     {
     }
@@ -20,13 +21,9 @@ public sealed class BidService : IBidService
         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<IReadOnlyList<BidHistoryItemDto>> GetAuctionHistoryAsync(
+    public Task<IReadOnlyList<BidDto>> GetAuctionHistoryAsync(
         long auctionId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
-
-    public Task<IReadOnlyList<MyBidDto>> GetByBuyerAsync(
-        long buyerUserId,
+        long? viewerUserId,
         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 }

@@ -33,23 +33,17 @@ const schema = z
     maxPrice: price,
     status: z.string().nullable(),
     tags: z.array(z.string()),
-    tagMode: z.enum(["or", "and"]),
-    startsFrom: date,
-    startsTo: date,
-    endsFrom: date,
-    endsTo: date,
+    tagMode: z.enum(["any", "all"]),
+    startsAfter: date,
+    endsBefore: date,
   })
   .refine((v) => v.minPrice === "" || v.maxPrice === "" || v.maxPrice >= v.minPrice, {
     path: ["maxPrice"],
     error: "The maximum must not be lower than the minimum.",
   })
-  .refine((v) => before(v.startsFrom, v.startsTo), {
-    path: ["startsTo"],
+  .refine((v) => before(v.startsAfter, v.endsBefore), {
+    path: ["endsBefore"],
     error: "Choose a time after “Starts after”.",
-  })
-  .refine((v) => before(v.endsFrom, v.endsTo), {
-    path: ["endsTo"],
-    error: "Choose a time after “Ends after”.",
   });
 
 type FilterValues = z.infer<typeof schema>;
@@ -71,11 +65,9 @@ export function FilterPanel({ filters, onApply, onClear }: FilterPanelProps) {
       maxPrice: toNumber(filters.maxPrice),
       status: filters.status ?? null,
       tags: splitTags(filters.tags),
-      tagMode: filters.tagMode === "and" ? "and" : "or",
-      startsFrom: urlDateToPicker(filters.startsFrom),
-      startsTo: urlDateToPicker(filters.startsTo),
-      endsFrom: urlDateToPicker(filters.endsFrom),
-      endsTo: urlDateToPicker(filters.endsTo),
+      tagMode: filters.tagMode === "all" ? "all" : "any",
+      startsAfter: urlDateToPicker(filters.startsAfter),
+      endsBefore: urlDateToPicker(filters.endsBefore),
     },
     validate: schemaResolver(schema, { sync: true }),
   });
@@ -87,10 +79,8 @@ export function FilterPanel({ filters, onApply, onClear }: FilterPanelProps) {
       status: values.status ?? undefined,
       tags: values.tags.join(",") || undefined,
       tagMode: values.tags.length > 1 ? values.tagMode : undefined,
-      startsFrom: pickerDateToUrl(values.startsFrom),
-      startsTo: pickerDateToUrl(values.startsTo),
-      endsFrom: pickerDateToUrl(values.endsFrom),
-      endsTo: pickerDateToUrl(values.endsTo),
+      startsAfter: pickerDateToUrl(values.startsAfter),
+      endsBefore: pickerDateToUrl(values.endsBefore),
     }),
   );
 
@@ -121,18 +111,16 @@ export function FilterPanel({ filters, onApply, onClear }: FilterPanelProps) {
             <SegmentedControl
               aria-labelledby="tag-mode-label"
               data={[
-                { value: "or", label: "Any tag" },
-                { value: "and", label: "Every tag" },
+                { value: "any", label: "Any tag" },
+                { value: "all", label: "Every tag" },
               ]}
               {...form.getInputProps("tagMode")}
             />
           </Stack>
         </SimpleGrid>
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
-          <DateTimePicker label="Starts after" clearable {...form.getInputProps("startsFrom")} />
-          <DateTimePicker label="Starts before" clearable {...form.getInputProps("startsTo")} />
-          <DateTimePicker label="Ends after" clearable {...form.getInputProps("endsFrom")} />
-          <DateTimePicker label="Ends before" clearable {...form.getInputProps("endsTo")} />
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <DateTimePicker label="Starts after" clearable {...form.getInputProps("startsAfter")} />
+          <DateTimePicker label="Ends before" clearable {...form.getInputProps("endsBefore")} />
         </SimpleGrid>
         <Group>
           <Button type="submit">Apply filters</Button>

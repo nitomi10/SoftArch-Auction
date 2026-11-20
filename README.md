@@ -1,8 +1,8 @@
 # Auction House
 
 Auction House is a web auction platform. The React + TypeScript frontend lives
-in [`frontend/`](frontend/); the backend and local infrastructure are being
-bootstrapped separately.
+in [`frontend/`](frontend/) and the ASP.NET Core backend in
+[`backend/`](backend/).
 
 ## Run the frontend
 
@@ -52,23 +52,75 @@ Demo mode is enabled by default. Sign in with `demo@example.com` /
 storage and is only a local simulation; do not use real credentials or payment
 details.
 
-## Backend integration
+## Backend
 
-The frontend's live adapter follows the API design documented on
-`origin/initial-system-design` (commit `4d4edf8`). The current ASP.NET backend
-branch is a scaffold and does not yet implement the auction API. The frontend
-expects `/api` requests; Vite proxies that prefix to `http://localhost:5000`
-and strips it during development. Production nginx currently serves the SPA;
-its API proxy and backend service still need to be enabled together.
+Requires the .NET 10 SDK. The ASP.NET Core API in [`backend/`](backend/) has three
+layers (`AuctionHouse.Api`, `AuctionHouse.Business`, `AuctionHouse.Data`); see
+[architecture](docs/architecture.md) for the layers and the API contract.
 
-Set `VITE_API_MODE=live` in `frontend/.env.local` when the backend is ready.
-`VITE_API_BASE_URL` defaults to `/api`. Live request failures are displayed and
-never fall back to demo data. Before production, configure secure cookie
-authentication, CSRF protection, and any required credentialed CORS.
+### Run with mock services
 
-See [frontend API contract and backend additions](docs/frontend-api.md) for
-request/response expectations and endpoints still to implement. The UI follows
-[page requirements](docs/pages.md) and [specification](docs/specification.md).
+The `mock` launch profile replaces the business and data layers with in-memory
+services, so no database or object storage is needed. Data is lost on restart.
+
+```sh
+cd backend
+dotnet run --project src/AuctionHouse.Api --launch-profile mock
+```
+
+The API listens on https://localhost:7084 (and http://localhost:5011). Three
+sample auctions are preloaded, and two accounts exist, both with the password
+`Mock-Password-1`:
+
+| Email | Role |
+|---|---|
+| `buyer@example.com` | Bidder with a balance of 200,000 HUF |
+| `seller@example.com` | Seller of the sample auctions (can close or cancel them) |
+
+You can also register new accounts.
+
+### Run against PostgreSQL
+
+Start the database and object storage with `docker compose up -d database
+objectstorage` (see `sample.env`), apply the migrations, then run the `https`
+profile:
+
+```sh
+cd backend
+dotnet ef database update --project src/AuctionHouse.Data --startup-project src/AuctionHouse.Api
+dotnet run --project src/AuctionHouse.Api --launch-profile https
+```
+
+The repositories are implemented, but the database-backed auction, bid and
+user services are still stubs that throw `NotImplementedException`. Sign-up and
+sign-in work.
+
+### Connect the frontend
+
+Set `VITE_API_MODE=live` in `frontend/.env.local`. With the default
+`VITE_API_BASE_URL=/api`, the Vite dev server proxies `/api` to
+https://localhost:7084 and the browser only talks to its own origin. To call
+the API directly instead (`VITE_API_BASE_URL=https://localhost:7084/api`), the
+API's CORS policy in `Program.cs` allows `http://localhost:5173`.
+Live request failures are displayed and never fall back to demo data.
+
+### Live smoke test
+
+`frontend/tests/live.test.ts` calls every endpoint and both event streams
+through the frontend's API client. It is skipped unless `VITE_API_BASE_URL`
+is set. Node does not trust the ASP.NET Core development certificate, so
+export it first:
+
+```sh
+dotnet dev-certs https --export-path aspnet-dev.crt --format Pem --no-password
+cd frontend
+NODE_EXTRA_CA_CERTS=../aspnet-dev.crt VITE_API_BASE_URL=https://localhost:7084/api pnpm exec vp test run tests/live.test.ts
+```
+
+Before production, enable the nginx API proxy and backend service in
+`compose.yaml`, and review CSRF protection and any required credentialed CORS.
+The UI follows [page requirements](docs/pages.md) and
+[specification](docs/specification.md).
 
 ## Infrastructure
 

@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createDemoApi, DEMO_STORAGE_KEY } from "../src/api/demo";
 import type { Api, AuctionInput } from "../src/api/types";
 import { buyerFee, COMMISSION_RATE } from "../src/lib/pricing";
@@ -75,10 +75,10 @@ describe("persistent demo and authentication", () => {
     expect(lots.every((lot) => lot.images[0].url.startsWith("data:image/svg+xml"))).toBe(true);
     expect(lots.every((lot) => Number.isInteger(lot.currentPrice) && !lot.isLeading)).toBe(true);
     expect(await api.auctions({ q: "walnut", status: "active" })).toHaveLength(1);
-    expect(await api.auctions({ tags: "Furniture,Books", tagMode: "and" })).toHaveLength(0);
-    expect(await api.auctions({ tags: "Furniture,Books", tagMode: "or" })).toHaveLength(4);
+    expect(await api.auctions({ tags: "Furniture,Books", tagMode: "all" })).toHaveLength(0);
+    expect(await api.auctions({ tags: "Furniture,Books", tagMode: "any" })).toHaveLength(4);
     expect(await api.auctions({ minPrice: "20000", maxPrice: "25000" })).toHaveLength(2);
-    const ascending = await api.auctions({ sort: "price-asc" });
+    const ascending = await api.auctions({ sort: "priceAsc" });
     expect(ascending.map((lot) => lot.currentPrice)).toEqual(
       [...ascending.map((lot) => lot.currentPrice)].sort((a, b) => a - b),
     );
@@ -124,7 +124,7 @@ describe("persistent demo and authentication", () => {
     expect(newest.map((lot) => Date.parse(lot.startsAt))).toEqual(
       newest.map((lot) => Date.parse(lot.startsAt)).sort((a, b) => b - a),
     );
-    const descending = await api.auctions({ sort: "price-desc" });
+    const descending = await api.auctions({ sort: "priceDesc" });
     expect(descending.map((lot) => lot.currentPrice)).toEqual(
       descending.map((lot) => lot.currentPrice).sort((a, b) => b - a),
     );

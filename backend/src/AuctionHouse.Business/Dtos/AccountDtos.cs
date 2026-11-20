@@ -19,6 +19,12 @@ public sealed record UserDto(
     string FullName,
     string Email);
 
+/// <summary>The password is only changed when given.</summary>
+public sealed record UpdateProfileDto(
+    string FullName,
+    string Email,
+    string? Password);
+
 public sealed record BalanceDto(
     decimal Available,
     decimal Locked);

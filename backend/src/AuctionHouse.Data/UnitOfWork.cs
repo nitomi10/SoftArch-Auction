@@ -4,10 +4,13 @@ namespace AuctionHouse.Data;
 
 public sealed class UnitOfWork : IUnitOfWork
 {
+    private readonly ApplicationDbContext _dbContext;
+
     public UnitOfWork(ApplicationDbContext dbContext)
     {
+        _dbContext = dbContext;
     }
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        _dbContext.SaveChangesAsync(cancellationToken);
 }

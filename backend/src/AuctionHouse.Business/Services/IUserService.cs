@@ -8,10 +8,12 @@ public interface IUserService
 
     Task<UserDto> UpdateUserAsync(
         long userId,
-        UserDto user,
+        UpdateProfileDto user,
         CancellationToken cancellationToken);
 
     Task DeleteUserAsync(long userId, CancellationToken cancellationToken);
+
+    Task<BalanceDto> GetBalanceAsync(long userId, CancellationToken cancellationToken);
 
     Task<BalanceDto> DepositAsync(
         long userId,
@@ -22,4 +24,6 @@ public interface IUserService
         long userId,
         BalanceChangeDto withdraw,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TransactionDto>> GetTransactionsAsync(long userId, CancellationToken cancellationToken);
 }

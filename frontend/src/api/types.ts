@@ -1,4 +1,4 @@
-﻿export interface User {
+export interface User {
   id: number;
   fullName: string;
   email: string;
@@ -57,10 +57,8 @@ export interface Filters {
   status?: string;
   tags?: string;
   tagMode?: string;
-  startsFrom?: string;
-  startsTo?: string;
-  endsFrom?: string;
-  endsTo?: string;
+  startsAfter?: string;
+  endsBefore?: string;
   sort?: string;
 }
 export interface Api {

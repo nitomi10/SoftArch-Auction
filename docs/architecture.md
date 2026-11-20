@@ -1,4 +1,4 @@
-﻿# Architecture
+# Architecture
 
 ## Data Model -- Simplified
 
@@ -81,47 +81,98 @@ ExternalPayment
   bid(bid_id=1,buyer_user_id=a,auction_id=x,amount=1000)
 ```
 
-## Data Access Layer
+## Backend layers
 
-Relational persistence with PostgreSQL via Entity Framework Core (`ApplicationDbContext`).
-Configurations mapped in `AuctionHouse.Data.Configurations`:
+The backend follows a three-layer architecture. The API references Business and Data, and Data
+references Business. Controllers call business service interfaces, and services return DTOs,
+never EF Core entities. The exception is `AccountController`, which signs users in and out through
+ASP.NET Core Identity's `UserManager` and `SignInManager` directly.
+
+| Project | Responsibility |
+|---|---|
+| `AuctionHouse.Api` | Controllers, exception middleware, service registration, mock services |
+| `AuctionHouse.Business` | Entities, DTOs, service and repository interfaces, services, mapping, exceptions |
+| `AuctionHouse.Data` | EF Core `ApplicationDbContext`, configurations, migrations, repositories, Identity, S3 storage, event stream |
+
+Setting `UseMockServices=true` (launch profile `mock`) runs the API without PostgreSQL or object
+storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService`,
+`IUserService` and `IAiDescriptionGenerator` are replaced by the in-memory implementations in
+`AuctionHouse.Api/Mocks`. At startup it seeds the accounts `buyer@example.com` and
+`seller@example.com` (password `Mock-Password-1`). Data is lost on restart.
+
+### Data Access Layer
+
+Relational persistence with PostgreSQL via Entity Framework Core. `ApplicationDbContext` derives
+from `IdentityUserContext<ApplicationUser, long>`, so Identity's role tables are not mapped
+(migration `RemoveRolesRenameAuctionTitle`). Configurations in `AuctionHouse.Data.Configurations`:
 - `ApplicationUserConfiguration` (`users`)
 - `AuctionConfiguration` (`auctions`)
 - `BidConfiguration` (`bids`)
 - `MediaConfiguration` (`media`)
 - `TagConfiguration` (`tags`)
 - `AuctionTagConfiguration` (`auction_tags`)
-- `ExternalPaymentConfiguration` (`external_payments`)
+- `ExternalPaymentConfiguration` (`external_payments`; the `ExternalPaymentType` enum is stored as `DEPOSIT`/`WITHDRAWAL`)
 
-Static media binaries are stored in S3/Garage object storage via `IMediaStorage`, accessible directly by browser clients rather than proxying through application controllers.
+Repositories (interfaces in `AuctionHouse.Business.Repositories`, implementations in
+`AuctionHouse.Data.Repositories`): `IAuctionRepository`, `IBidRepository`, `IUserRepository`,
+`IMediaRepository`, `ITagRepository` and `IExternalPaymentRepository`, plus `IUnitOfWork`.
 
-## Business Logic Layer
+Static media binaries are stored in S3/Garage object storage via `IMediaStorage`, accessible
+directly by browser clients rather than proxying through application controllers.
 
-Core business operations (auction lifecycle, bidding increments, hold reservations, and settlement) are managed by services implementing:
-- `IAuctionService`: search, retrieval, create, update, delete, cancel, close early, finalize expired auctions
-- `IBidService`: atomic bid placement, bid history, buyer bid retrieval
-- `IUserService`: profile management, deposits, withdrawals, balance adjustments
-- `IAuctionEventStream`: Server-Sent Events (SSE) notification stream
-- `IAiDescriptionGenerator`: listing metadata suggestions from image files (`Microsoft.Extensions.AI`)
+Authentication uses ASP.NET Core Identity with only the application cookie (`auctionhouse.auth`,
+HttpOnly, Secure, SameSite=Lax, 14-day sliding expiry) and no roles. Passwords follow Identity's
+default rules with a minimum length of 12: at least one lowercase letter, uppercase letter, digit and
+symbol. The frontend's registration and profile forms check the same rules (`features/auth/schemas.ts`).
 
+### Business Logic Layer
+
+Core business operations (auction lifecycle, bidding increments, hold reservations, and settlement)
+are managed by services implementing:
+- `IAuctionService`: search, retrieval, create, update, delete, cancel, close early, images, seller and bidder auctions, finalize expired auctions
+- `IBidService`: bid placement and anonymous bid history
+- `IUserService`: profile, account deletion, balance, deposits, withdrawals, transactions
+- `IAuctionEventStream`: in-process publish/subscribe for Server-Sent Events (singleton)
+- `IAiDescriptionGenerator`: listing suggestions from images (`Microsoft.Extensions.AI`)
+
+Business errors are exceptions. `ExceptionHandlingMiddleware` turns them into problem details with
+the message as `detail`; any other exception is left to ASP.NET Core (500):
+
+| Exception | Status |
+|---|---|
+| `System.ComponentModel.DataAnnotations.ValidationException` | 422 |
+| `UnauthorizedAccessException` | 403 |
+| `NotFoundException` | 404 |
+| `ConflictException` | 409 |
+
+`NotFoundException` and `ConflictException` are custom because the closest built-in types
+(`KeyNotFoundException`, `InvalidOperationException`) are also thrown by framework code, which would
+turn bugs into 404 or 409 responses.
+
+Implementation status: the mock services implement the whole API. The database-backed
+`AuctionService`, `BidService` and `UserService` are still stubs; their repositories are implemented.
 ### API specification
 
-Base path prefix: `/api` (configured via `VITE_API_BASE_URL` on the frontend, proxied to backend port `5011` in development).
-Cookie-based session authentication with `credentials: include`. IDs are numbers (64-bit integers) on the wire and in the database, dates are ISO 8601 UTC instants, money is integer HUF. Lists are returned as bare arrays.
+Base path: `/api`. In development the Vite dev server proxies `/api` to `https://localhost:7084`.
+Requests carry the session cookie (`credentials: include`). IDs are 64-bit integers, dates are
+ISO 8601 UTC instants, and money is whole HUF. Lists are bare arrays. Errors are problem details.
 
 #### Models and DTOs
 
-```ts
-User = { id: number, fullName: string, email: string }
-Balance = { available: number, locked: number }
-Transaction = { id: number, amount: number, time: string, description: string }
+The TypeScript types are in `frontend/src/api/types.ts`; the C# records in `AuctionHouse.Business.Dtos`
+serialize to the same camelCase shapes.
 
-AuctionImage = { id: number, url: string }
-Auction = {
+```ts
+User = { id: number, fullName: string, email: string }                  // UserDto
+Balance = { available: number, locked: number }                         // BalanceDto
+Transaction = { id: number, amount: number, time: string, description: string } // TransactionDto
+
+AuctionImage = { id: number, url: string }                              // AuctionImageDto
+Auction = {                                                             // AuctionDto
   id: number,
   sellerId: number,
   sellerName: string,
-  name: string,
+  title: string,
   description: string,
   startingPrice: number,
   bidIncrement: number,
@@ -135,8 +186,8 @@ Auction = {
   isLeading: boolean
 }
 
-AuctionInput = {
-  name: string,
+AuctionInput = {                                                        // AuctionInputDto
+  title: string,
   description: string,
   startingPrice: number,
   bidIncrement: number,
@@ -145,75 +196,82 @@ AuctionInput = {
   tags: string[]
 }
 
-Bid = { id: number, amount: number, time: string, isMine: boolean }
-ListingSuggestion = { name: string, description: string }
+Bid = { id: number, amount: number, time: string, isMine: boolean }     // BidDto
+ListingSuggestion = { title: string, description: string }              // ListingSuggestionDto
 
-Filters = {
+Filters = {                                                             // AuctionFilterDto (query string)
   q?: string,
   minPrice?: number,
   maxPrice?: number,
-  status?: string,
-  tags?: string,        // comma-separated tags
-  tagMode?: "and" | "or",
-  startsFrom?: string,
-  startsTo?: string,
-  endsFrom?: string,
-  endsTo?: string,
-  sort?: "ending" | "newest" | "price-asc" | "price-desc"
+  status?: "upcoming" | "active" | "closed" | "cancelled",
+  tags?: string[],       // repeated: tags=a&tags=b
+  tagMode?: "any" | "all",
+  startsAfter?: string,  // with endsBefore: auctions running within a time window
+  endsBefore?: string,
+  sort?: "ending" | "newest" | "priceAsc" | "priceDesc"
 }
 ```
 
 #### Endpoints
 
-**Authentication & Account (`/api/account` and `/api/auth`)**
+**Authentication (`/api/auth`)**
 
 | Method | Path | Request Body | Response / Notes |
 |---|---|---|---|
-| POST | `/api/account/register` (or `/api/auth/register`) | `{ fullName, email, password }` | 201 Created with `UserDto` (`{ id, fullName, email }`), sets `auctionhouse.auth` session cookie |
-| POST | `/api/account/login` (or `/api/auth/login`) | `{ email, password, rememberMe? }` | 200 OK with `UserDto`, sets `auctionhouse.auth` session cookie |
-| POST | `/api/account/logout` (or `/api/auth/logout`) | *(empty)* | 204 No Content, signs out session |
-| POST | `/api/account/password` | `{ oldPassword, newPassword }` | 204 No Content, changes password and keeps current session |
-| POST | `/api/account/sign-out-everywhere` | *(none)* | 204 No Content, updates security stamp and keeps current session |
+| POST | `/api/auth/register` | `{ fullName, email, password }` | 201 `User`, sets the session cookie (400 with Identity's errors if rejected) |
+| POST | `/api/auth/login` | `{ email, password, rememberMe? }` | 200 `User`, sets the session cookie (401 if invalid, 423 if locked out) |
+| POST | `/api/auth/logout` | *(none)* | 204, clears the session cookie |
+| POST | `/api/auth/password` | `{ oldPassword, newPassword }` | 204, changes the password and keeps the session |
 
-**User & Account (`/api/users/me`)**
+**Current user (`/api/users/me`, requires sign-in)**
 
 | Method | Path | Request Body | Response / Notes |
 |---|---|---|---|
-| GET | `/api/users/me` | *(none)* | `User` (401 if unauthenticated) |
-| PUT | `/api/users/me` | `{ fullName, email, password? }` | `User` profile update |
-| DELETE | `/api/users/me` | *(none)* | 204 No Content (409 if blocked by active bids) |
-| GET | `/api/users/me/balance` | *(none)* | `Balance` (`{ available, locked }`) |
-| POST | `/api/users/me/balance/deposits` | `{ amount }` | 200 OK / 204 No Content |
-| POST | `/api/users/me/balance/withdrawals` | `{ amount }` | 200 OK / 204 No Content (409 if above available) |
-| GET | `/api/users/me/transactions` | *(none)* | `Transaction[]` |
-| GET | `/api/users/me/auctions` | *(none)* | `Auction[]` created by current user |
-| GET | `/api/users/me/bids` | *(none)* | `Auction[]` current user bid on (with `isLeading` state) |
+| GET | `/api/users/me` | *(none)* | `User` (401 if signed out or the account no longer exists) |
+| PUT | `/api/users/me` | `{ fullName, email, password? }` | `User`; the password changes only when given |
+| DELETE | `/api/users/me` | *(none)* | 204 and signs out (409 while the user has bids on active auctions) |
+| GET | `/api/users/me/balance` | *(none)* | `Balance` |
+| POST | `/api/users/me/balance/deposits` | `{ amount }` | `Balance` |
+| POST | `/api/users/me/balance/withdrawals` | `{ amount }` | `Balance` (409 if above the available balance) |
+| GET | `/api/users/me/transactions` | *(none)* | `Transaction[]`, newest first |
+| GET | `/api/users/me/auctions` | *(none)* | `Auction[]` created by the user |
+| GET | `/api/users/me/bids` | *(none)* | `Auction[]` the user bid on, with `isLeading` |
 
 **Auctions (`/api/auctions`)**
 
 | Method | Path | Request / Query | Response / Notes |
 |---|---|---|---|
-| GET | `/api/auctions` | Query: `Filters` | `Auction[]` matching filters |
-| POST | `/api/auctions` | `AuctionInput` (JSON) | `Auction` created |
-| GET | `/api/auctions/{id}` | *(none)* | `Auction` details |
-| PUT | `/api/auctions/{id}` | `AuctionInput` (JSON) | `Auction` updated (seller only, before start) |
-| DELETE | `/api/auctions/{id}` | *(none)* | 204 No Content (seller only, before start) |
-| POST | `/api/auctions/{id}/cancel` | *(none)* | 204 No Content (early termination, releases holds) |
-| POST | `/api/auctions/{id}/close` | *(none)* | 204 No Content (early close: highest bidder wins) |
-| POST | `/api/auctions/{id}/bids` | `{ amount }` | `Bid` placed (atomic validation against increment & hold) |
-| GET | `/api/auctions/{id}/bids` | *(none)* | `Bid[]` (anonymous history with `isMine` flag) |
-| POST | `/api/auctions/{id}/images` | Multipart `file` (PNG <= 5MB) | `AuctionImage` (`{ id, url }`) |
-| DELETE | `/api/auctions/{id}/images/{imageId}` | *(none)* | 204 No Content |
-| POST | `/api/auctions/ai-suggestions` | Multipart `files` | `ListingSuggestion` (`{ name, description }`) |
-| GET | `/api/auctions/events` | Query: `Filters` | SSE stream (`text/event-stream`) for auction list updates |
-| GET | `/api/auctions/{id}/events` | *(none)* | SSE stream (`text/event-stream`) for auction details |
+| GET | `/api/auctions` | Query: `Filters` | `Auction[]` (400 for unknown `status`, `sort` or `tagMode`) |
+| POST | `/api/auctions` | `AuctionInput` | 201 `Auction` |
+| GET | `/api/auctions/{id}` | *(none)* | `Auction` |
+| PUT | `/api/auctions/{id}` | `AuctionInput` | `Auction` (seller only, before start) |
+| DELETE | `/api/auctions/{id}` | *(none)* | 204 (seller only, before start) |
+| POST | `/api/auctions/{id}/cancel` | *(none)* | 204 (seller only, active auctions; releases the leader's hold) |
+| POST | `/api/auctions/{id}/close` | *(none)* | 204 (seller only, active auctions; the leader wins) |
+| POST | `/api/auctions/{id}/bids` | `{ amount }` | 201 `Bid` (409 if below the minimum bid or not covered by the balance) |
+| GET | `/api/auctions/{id}/bids` | *(none)* | `Bid[]`, newest first, anonymous apart from `isMine` |
+| POST | `/api/auctions/{id}/images` | Multipart `file` (PNG, at most 5 MB) | 201 `AuctionImage` (seller only, before start) |
+| DELETE | `/api/auctions/{id}/images/{imageId}` | *(none)* | 204 (seller only, before start) |
+| POST | `/api/auctions/ai-suggestions` | Multipart `files` (PNG) | `ListingSuggestion` from the first file (501 if no generator is configured) |
+| GET | `/api/auctions/events` | *(query ignored)* | SSE stream of all auction events |
+| GET | `/api/auctions/{id}/events` | *(none)* | SSE stream of one auction's events |
 
-Server-Sent Event names: `auction.created`, `auction.updated`, `auction.deleted`, `bid.placed`, `auction.closed`, `auction.cancelled`. Events include an `id:` for `Last-Event-ID` reconnection.
+Server-Sent Event names: `auction.created`, `auction.updated`, `auction.deleted`, `bid.placed`,
+`auction.closed`, `auction.cancelled`. Each event has an `id:` and the JSON data
+`{ id, type, auctionId }`. Clients refetch affected queries when an event arrives. Events are
+in-process only, so with several backend instances each client only sees events from its own
+instance.
 
 ## Presentation Layer
 
 React SPA with TypeScript, Mantine UI components, TanStack Query, and React Router.
 State, data fetching, mutations, and optimistic updates reside in `frontend/src/api`:
-- `client.ts`: type-safe HTTP & EventSource client communicating over `/api`
+- `client.ts`: type-safe HTTP & EventSource client communicating over `/api`, or the browser-only demo adapter (`demo.ts`)
 - `queries.ts` & `mutations.ts`: query keys and mutations invalidating affected caches
 - `auth.ts`: authentication routing guard (`requireAuth`) redirecting guests to `/login?from=...`
+
+Input limits shared with the backend are in `frontend/src/lib/limits.ts` (for example, the password
+length and titles of at most 120 characters).
+
+`frontend/tests/live.test.ts` drives every endpoint and both event streams through the frontend's
+own client against a running backend; see the README for how to run it.

@@ -9,6 +9,7 @@ public sealed class UserService : IUserService
         IUserRepository userRepository,
         IAuctionRepository auctionRepository,
         IBidRepository bidRepository,
+        IExternalPaymentRepository paymentRepository,
         IUnitOfWork unitOfWork)
     {
     }
@@ -18,12 +19,17 @@ public sealed class UserService : IUserService
         throw new NotImplementedException();
     }
 
-    public Task<UserDto> UpdateUserAsync(long userId, UserDto user, CancellationToken cancellationToken)
+    public Task<UserDto> UpdateUserAsync(long userId, UpdateProfileDto user, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
 
     public Task DeleteUserAsync(long userId, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<BalanceDto> GetBalanceAsync(long userId, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
@@ -34,6 +40,11 @@ public sealed class UserService : IUserService
     }
 
     public Task<BalanceDto> WithdrawAsync(long userId, BalanceChangeDto withdraw, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<IReadOnlyList<TransactionDto>> GetTransactionsAsync(long userId, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }

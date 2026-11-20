@@ -42,6 +42,8 @@ export default defineConfig({
       "/api": {
         target: "https://localhost:7084",
         changeOrigin: true,
+        // The ASP.NET Core development certificate is trusted by browsers, not by Node.
+        secure: false,
       },
     },
   },

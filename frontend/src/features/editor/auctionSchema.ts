@@ -41,7 +41,7 @@ export const auctionSchema = z
   });
 
 export interface AuctionFormValues {
-  name: string;
+  title: string;
   description: string;
   tags: string[];
   startingPrice: number | "";
@@ -53,7 +53,7 @@ export interface AuctionFormValues {
 export function toFormValues(auction?: Auction, now = dayjs()): AuctionFormValues {
   return auction
     ? {
-        name: auction.title,
+        title: auction.title,
         description: auction.description,
         tags: auction.tags,
         startingPrice: auction.startingPrice,
@@ -62,7 +62,7 @@ export function toFormValues(auction?: Auction, now = dayjs()): AuctionFormValue
         endsAt: dayjs(auction.endsAt).format(PICKER_DATE),
       }
     : {
-        name: "",
+        title: "",
         description: "",
         tags: [],
         startingPrice: 1000,

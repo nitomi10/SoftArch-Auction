@@ -1,24 +1,33 @@
 using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace AuctionHouse.Data.Repositories;
 
 public sealed class BidRepository : IBidRepository
 {
+    private readonly ApplicationDbContext _dbContext;
+
     public BidRepository(ApplicationDbContext dbContext)
     {
+        _dbContext = dbContext;
     }
 
-    public Task<IReadOnlyList<Bid>> GetByAuctionAsync(
+    public async Task<IReadOnlyList<Bid>> GetByAuctionAsync(
         long auctionId,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        await _dbContext.Bids.AsNoTracking()
+            .Where(bid => bid.AuctionId == auctionId)
+            .OrderByDescending(bid => bid.Amount)
+            .ToListAsync(cancellationToken);
 
-    public Task<IReadOnlyList<Bid>> GetByBuyerAsync(
+    public async Task<IReadOnlyList<Bid>> GetByBuyerAsync(
         long buyerUserId,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        await _dbContext.Bids.AsNoTracking()
+            .Where(bid => bid.BuyerUserId == buyerUserId)
+            .OrderByDescending(bid => bid.PlacedAt)
+            .ToListAsync(cancellationToken);
 
-    public void Add(Bid bid) =>
-        throw new NotImplementedException();
+    public void Add(Bid bid) => _dbContext.Bids.Add(bid);
 }

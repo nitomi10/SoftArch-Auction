@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createLiveApi } from "../src/api/client";
 import type { Api, AuctionInput, Filters } from "../src/api/types";
 
@@ -173,22 +173,21 @@ describe("live fetch contract", () => {
       minPrice: "1000",
       maxPrice: "50000",
       status: "active",
-      tags: "Furniture,Books",
-      tagMode: "or",
-      sort: "price-asc",
-      startsFrom: "2026-11-01T09:30",
-      startsTo: "2026-11-02T09:30",
-      endsFrom: "2026-11-02T10:30:00+02:00",
-      endsTo: "2026-11-03T10:30:00Z",
+      tags: "Furniture, Books",
+      tagMode: "any",
+      sort: "priceAsc",
+      startsAfter: "2026-11-01T09:30",
+      endsBefore: "2026-11-03T10:30:00Z",
       page: "2",
       unknown: "ignored",
     };
     await api.auctions(filters);
-    const url = new URL(String(fetchMock.mock.calls[0][0]), "https://example.test");
-    for (const key of ["q", "minPrice", "maxPrice", "status", "tags", "tagMode", "sort"] as const) {
+    const url = new URL(fetchMock.mock.calls[0][0] as string, "https://example.test");
+    for (const key of ["q", "minPrice", "maxPrice", "status", "tagMode", "sort"] as const) {
       expect(url.searchParams.get(key)).toBe(filters[key]);
     }
-    for (const key of ["startsFrom", "startsTo", "endsFrom", "endsTo"] as const) {
+    expect(url.searchParams.getAll("tags")).toEqual(["Furniture", "Books"]);
+    for (const key of ["startsAfter", "endsBefore"] as const) {
       expect(url.searchParams.get(key)).toBe(new Date(filters[key]).toISOString());
     }
     expect(url.searchParams.has("page")).toBe(false);
@@ -197,7 +196,7 @@ describe("live fetch contract", () => {
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/service/auctions");
   });
 
-  it.each(["ending", "newest", "price-asc", "price-desc"])(
+  it.each(["ending", "newest", "priceAsc", "priceDesc"])(
     "preserves the UI sort value %s",
     async (sort) => {
       await api.auctions({ sort });
@@ -206,7 +205,7 @@ describe("live fetch contract", () => {
   );
 
   it("rejects invalid date filters before making a request", async () => {
-    await expect(api.auctions({ startsFrom: "invalid" })).rejects.toThrow("Invalid date filter");
+    await expect(api.auctions({ startsAfter: "invalid" })).rejects.toThrow("Invalid date filter");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -217,12 +216,15 @@ describe("live fetch contract", () => {
     const upload = fetchMock.mock.calls[0];
     expect(upload[0]).toBe("/service/auctions/12/images");
     expect(upload[1]).toMatchObject({ method: "POST", credentials: "include", headers: undefined });
-    expect((upload[1]?.body as FormData).get("file")).toBe(first);
+    expect((upload[1]?.body as FormData | undefined)?.get("file")).toBe(first);
     await api.suggest([first, second]);
     const suggestions = fetchMock.mock.calls[1];
     expect(suggestions[0]).toBe("/service/auctions/ai-suggestions");
     expect(suggestions[1]?.headers).toBeUndefined();
-    expect((suggestions[1]?.body as FormData).getAll("files")).toEqual([first, second]);
+    expect((suggestions[1]?.body as FormData | undefined)?.getAll("files")).toEqual([
+      first,
+      second,
+    ]);
   });
 });
 
@@ -300,14 +302,14 @@ describe("named server-sent events", () => {
     const filters = {
       status: "active",
       sort: "ending",
-      startsFrom: "2026-11-01T09:30",
+      startsAfter: "2026-11-01T09:30",
       page: "2",
     } as Filters;
     const stop = api.subscribe(null, filters, changed, failed);
     const events = FakeEventSource.latest;
     const url = new URL(events.url, "https://example.test");
     expect(url.pathname).toBe("/service/auctions/events");
-    expect(url.searchParams.get("startsFrom")).toBe(new Date("2026-11-01T09:30").toISOString());
+    expect(url.searchParams.get("startsAfter")).toBe(new Date("2026-11-01T09:30").toISOString());
     expect(url.searchParams.get("sort")).toBe("ending");
     expect(url.searchParams.has("page")).toBe(false);
     expect(events.options.withCredentials).toBe(true);

@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Alert,
@@ -53,7 +53,7 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
 
   const busy = save.isPending || suggest.isPending || removeImage.isPending;
   const canSuggest =
-    files.length > 0 && (!form.values.name.trim() || !form.values.description.trim());
+    files.length > 0 && (!form.values.title.trim() || !form.values.description.trim());
 
   const submit = form.onSubmit((values) => {
     save.mutate(
@@ -81,9 +81,9 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
   const fillSuggestion = () =>
     suggest.mutate(files, {
       onSuccess: (suggestion) => {
-        const { name, description } = form.getValues();
+        const { title, description } = form.getValues();
         form.setValues({
-          name: name.trim() ? name : suggestion.title,
+          title: title.trim() ? title : suggestion.title,
           description: description.trim() ? description : suggestion.description,
         });
         notifications.show({
@@ -138,7 +138,7 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
                   placeholder="e.g. Oak reading chair, 1960s"
                   maxLength={AUCTION_NAME_MAX}
                   withAsterisk
-                  {...form.getInputProps("name")}
+                  {...form.getInputProps("title")}
                 />
                 <Textarea
                   label="Description"

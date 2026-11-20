@@ -1,6 +1,9 @@
+using System.Security.Claims;
 using AuctionHouse.Business.Dtos;
 using AuctionHouse.Business.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AuctionHouse.Api.Controllers;
@@ -8,57 +11,59 @@ namespace AuctionHouse.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/users/me")]
-public sealed class MeController : ControllerBase
+public sealed class MeController(
+    IUserService userService,
+    IAuctionService auctionService) : ControllerBase
 {
-    public MeController(
-        IUserService userService,
-        IAuctionService auctionService,
-        IBidService bidService)
-    {
-    }
+    private long UserId => long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    /// <summary>401 when the session outlived the account, so clients treat it as signed out.</summary>
     [HttpGet]
-    public Task<ActionResult<UserDto>> GetProfile(CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<ActionResult<UserDto>> GetProfile(CancellationToken cancellationToken) =>
+        await userService.GetUserAsync(UserId, cancellationToken) is { } user ? Ok(user) : Unauthorized();
 
     [HttpPut]
-    public Task<ActionResult<UserDto>> UpdateProfile(
-        [FromBody] UserDto request,
+    public async Task<ActionResult<UserDto>> UpdateProfile(
+        UpdateProfileDto request,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await userService.UpdateUserAsync(UserId, request, cancellationToken));
 
     [HttpDelete]
-    public Task<IActionResult> DeleteAccount(CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<IActionResult> DeleteAccount(CancellationToken cancellationToken)
+    {
+        await userService.DeleteUserAsync(UserId, cancellationToken);
+        await HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+        return NoContent();
+    }
 
     [HttpGet("balance")]
-    public Task<ActionResult<BalanceDto>> GetBalance(CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<ActionResult<BalanceDto>> GetBalance(CancellationToken cancellationToken) =>
+        Ok(await userService.GetBalanceAsync(UserId, cancellationToken));
 
     [HttpPost("balance/deposits")]
-    public Task<IActionResult> Deposit(
-        [FromBody] BalanceChangeDto request,
+    public async Task<ActionResult<BalanceDto>> Deposit(
+        BalanceChangeDto request,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await userService.DepositAsync(UserId, request, cancellationToken));
 
     [HttpPost("balance/withdrawals")]
-    public Task<IActionResult> Withdraw(
-        [FromBody] BalanceChangeDto request,
+    public async Task<ActionResult<BalanceDto>> Withdraw(
+        BalanceChangeDto request,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await userService.WithdrawAsync(UserId, request, cancellationToken));
 
     [HttpGet("transactions")]
-    public Task<ActionResult<IReadOnlyList<TransactionDto>>> GetTransactions(
+    public async Task<ActionResult<IReadOnlyList<TransactionDto>>> GetTransactions(
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await userService.GetTransactionsAsync(UserId, cancellationToken));
 
     [HttpGet("auctions")]
-    public Task<ActionResult<IReadOnlyList<AuctionDto>>> GetMyAuctions(
+    public async Task<ActionResult<IReadOnlyList<AuctionDto>>> GetMyAuctions(
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await auctionService.GetBySellerAsync(UserId, cancellationToken));
 
     [HttpGet("bids")]
-    public Task<ActionResult<IReadOnlyList<AuctionDto>>> GetMyBids(
+    public async Task<ActionResult<IReadOnlyList<AuctionDto>>> GetMyBids(
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await auctionService.GetByBidderAsync(UserId, cancellationToken));
 }

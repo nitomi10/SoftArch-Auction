@@ -18,11 +18,17 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddDataLayer(
         this IServiceCollection services,
-        IConfigurationManager configuration)
+        IConfigurationManager configuration,
+        bool useInMemoryDatabase = false)
     {
-
-        services.AddDbContext<ApplicationDbContext>(
-            options => options.UseNpgsql(configuration.GetConnectionString("AuctionHouse")!));
+        // The in-memory database backs Identity when the API runs with mock services.
+        services.AddDbContext<ApplicationDbContext>(options =>
+        {
+            if (useInMemoryDatabase)
+                options.UseInMemoryDatabase("AuctionHouse");
+            else
+                options.UseNpgsql(configuration.GetConnectionString("AuctionHouse")!);
+        });
 
         services
             .AddIdentityCore<ApplicationUser>(o =>
@@ -32,34 +38,12 @@ public static class DependencyInjection
                 o.Lockout.MaxFailedAccessAttempts = 5;
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
-            .AddRoles<IdentityRole<long>>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager();
 
         services
             .AddAuthentication(IdentityConstants.ApplicationScheme)
-            .AddIdentityCookies();
-
-        services.ConfigureApplicationCookie(o =>
-        {
-            o.Cookie.Name = "auctionhouse.auth";
-            o.Cookie.HttpOnly = true;
-            o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            o.Cookie.SameSite = SameSiteMode.Lax;
-            o.ExpireTimeSpan = TimeSpan.FromDays(14);
-            o.SlidingExpiration = true;
-
-            o.Events.OnRedirectToLogin = ctx =>
-            {
-                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                return Task.CompletedTask;
-            };
-            o.Events.OnRedirectToAccessDenied = ctx =>
-            {
-                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return Task.CompletedTask;
-            };
-        });
+            .AddApplicationCookie();
 
         services.AddAuthorization();
 
@@ -67,9 +51,11 @@ public static class DependencyInjection
         services.AddScoped<IBidRepository, BidRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
+        services.AddScoped<ITagRepository, TagRepository>();
+        services.AddScoped<IExternalPaymentRepository, ExternalPaymentRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IMediaStorage, MediaStorage>();
-        services.AddScoped<IAuctionEventStream, AuctionEventStream>();
+        services.AddSingleton<IAuctionEventStream, AuctionEventStream>();
 
         services.AddDefaultAWSOptions(configuration.GetAWSOptions());
         services.AddAWSService<IAmazonS3>();

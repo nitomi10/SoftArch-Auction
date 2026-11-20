@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   Api,
   Auction,
   AuctionImage,
@@ -470,19 +470,18 @@ export function createDemoApi(options: DemoOptions = {}): Api {
       if (filters.status && lot.status !== filters.status) return false;
       if (filters.minPrice && lot.currentPrice < Number(filters.minPrice)) return false;
       if (filters.maxPrice && lot.currentPrice > Number(filters.maxPrice)) return false;
-      if (filters.startsFrom && Date.parse(lot.startsAt) < Date.parse(filters.startsFrom))
+      if (filters.startsAfter && Date.parse(lot.startsAt) < Date.parse(filters.startsAfter))
         return false;
-      if (filters.startsTo && Date.parse(lot.startsAt) > Date.parse(filters.startsTo)) return false;
-      if (filters.endsFrom && Date.parse(lot.endsAt) < Date.parse(filters.endsFrom)) return false;
-      if (filters.endsTo && Date.parse(lot.endsAt) > Date.parse(filters.endsTo)) return false;
+      if (filters.endsBefore && Date.parse(lot.endsAt) > Date.parse(filters.endsBefore))
+        return false;
       const matches = (tag: string) => lot.tags.some((value) => value.toLocaleLowerCase() === tag);
-      return !tags.length || (filters.tagMode === "and" ? tags.every(matches) : tags.some(matches));
+      return !tags.length || (filters.tagMode === "all" ? tags.every(matches) : tags.some(matches));
     });
     switch (filters.sort) {
-      case "price-asc":
+      case "priceAsc":
         lots.sort((a, b) => a.currentPrice - b.currentPrice);
         break;
-      case "price-desc":
+      case "priceDesc":
         lots.sort((a, b) => b.currentPrice - a.currentPrice);
         break;
       case "newest":

@@ -1,4 +1,4 @@
-﻿import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createLiveApi } from "../src/api/client";
 import type { Api, AuctionInput } from "../src/api/types";
 
@@ -85,12 +85,10 @@ describe.skipIf(!baseUrl)("live backend smoke test", { timeout: 60_000 }, () => 
           maxPrice: "50000",
           status: "active",
           tags: "Furniture,Books",
-          tagMode: "or",
-          startsFrom: "2030-01-01T00:00",
-          startsTo: "2030-02-01T00:00",
-          endsFrom: "2030-01-01T00:00",
-          endsTo: "2030-02-01T00:00",
-          sort: "price-asc",
+          tagMode: "any",
+          startsAfter: "2030-01-01T00:00",
+          endsBefore: "2030-02-01T00:00",
+          sort: "priceAsc",
         }),
     ],
     ["detail", () => api.auction(1)],

@@ -1,11 +1,13 @@
 using AuctionHouse.Business.Entities;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuctionHouse.Data;
 
-public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityRole<long>, long>
+/// <summary>
+/// Identity without roles: users, user claims, logins and tokens are mapped, role tables are not.
+/// </summary>
+public class ApplicationDbContext : IdentityUserContext<ApplicationUser, long>
 {
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
     {

@@ -6,8 +6,8 @@ export const CATEGORIES = ["Furniture", "Electronics", "Art & objects", "Books",
 export const SORT_OPTIONS = [
   { value: "ending", label: "Ending soonest" },
   { value: "newest", label: "Starting latest" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
+  { value: "priceAsc", label: "Price: low to high" },
+  { value: "priceDesc", label: "Price: high to low" },
 ];
 
 export const STATUS_OPTIONS = [
@@ -24,10 +24,8 @@ export const FILTER_KEYS = [
   "status",
   "tags",
   "tagMode",
-  "startsFrom",
-  "startsTo",
-  "endsFrom",
-  "endsTo",
+  "startsAfter",
+  "endsBefore",
   "sort",
 ] as const satisfies readonly (keyof Filters)[];
 

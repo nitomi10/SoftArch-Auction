@@ -1,123 +1,183 @@
+using System.Globalization;
+using System.Net.ServerSentEvents;
+using System.Security.Claims;
+using System.Text.Json;
 using AuctionHouse.Business.Dtos;
 using AuctionHouse.Business.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AuctionHouse.Api.Controllers;
 
 [ApiController]
 [Route("api/auctions")]
-public sealed class AuctionsController : ControllerBase
+public sealed class AuctionsController(
+    IAuctionService auctionService,
+    IBidService bidService,
+    IAuctionEventStream eventStream) : ControllerBase
 {
-    public AuctionsController(
-        IAuctionService auctionService,
-        IBidService bidService,
-        IAuctionEventStream eventStream)
-    {
-    }
+    /// <summary>The signed-in user, or <c>null</c> on anonymous requests.</summary>
+    private long? ViewerId =>
+        long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    /// <summary>The signed-in user on <c>[Authorize]</c> endpoints.</summary>
+    private long UserId => ViewerId!.Value;
 
     [HttpGet]
     [AllowAnonymous]
-    public Task<ActionResult<IReadOnlyList<AuctionDto>>> Search(
-        [FromQuery] AuctionSearchCriteria criteria,
+    public async Task<ActionResult<IReadOnlyList<AuctionDto>>> Search(
+        [FromQuery] AuctionFilterDto filter,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await auctionService.SearchAsync(filter, ViewerId, cancellationToken));
 
     [HttpPost]
     [Authorize]
-    public Task<ActionResult<AuctionDto>> Create(
-        [FromBody] AuctionInputDto request,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<ActionResult<AuctionDto>> Create(
+        AuctionInputDto request,
+        CancellationToken cancellationToken)
+    {
+        var auction = await auctionService.CreateAsync(UserId, request, cancellationToken);
+        return CreatedAtAction(nameof(GetById), new { auctionId = auction.Id }, auction);
+    }
 
     [HttpGet("{auctionId:long}")]
     [AllowAnonymous]
-    public Task<ActionResult<AuctionDto>> GetById(
+    public async Task<ActionResult<AuctionDto>> GetById(
         long auctionId,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        await auctionService.GetByIdAsync(auctionId, ViewerId, cancellationToken) is { } auction
+            ? Ok(auction)
+            : NotFound();
 
     [HttpPut("{auctionId:long}")]
     [Authorize]
-    public Task<ActionResult<AuctionDto>> Update(
+    public async Task<ActionResult<AuctionDto>> Update(
         long auctionId,
-        [FromBody] AuctionInputDto request,
+        AuctionInputDto request,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await auctionService.UpdateAsync(UserId, auctionId, request, cancellationToken));
 
     [HttpDelete("{auctionId:long}")]
     [Authorize]
-    public Task<IActionResult> Delete(
-        long auctionId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<IActionResult> Delete(long auctionId, CancellationToken cancellationToken)
+    {
+        await auctionService.DeleteAsync(UserId, auctionId, cancellationToken);
+        return NoContent();
+    }
 
     [HttpPost("{auctionId:long}/cancel")]
     [Authorize]
-    public Task<IActionResult> Cancel(
-        long auctionId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<IActionResult> Cancel(long auctionId, CancellationToken cancellationToken)
+    {
+        await auctionService.TerminateAsync(UserId, auctionId, cancellationToken);
+        return NoContent();
+    }
 
     [HttpPost("{auctionId:long}/close")]
     [Authorize]
-    public Task<IActionResult> Close(
-        long auctionId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<IActionResult> Close(long auctionId, CancellationToken cancellationToken)
+    {
+        await auctionService.CloseEarlyAsync(UserId, auctionId, cancellationToken);
+        return NoContent();
+    }
 
     [HttpPost("{auctionId:long}/bids")]
     [Authorize]
-    public Task<ActionResult<BidItemDto>> PlaceBid(
+    public async Task<ActionResult<BidDto>> PlaceBid(
         long auctionId,
-        [FromBody] PlaceBidDto request,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        PlaceBidDto request,
+        CancellationToken cancellationToken)
+    {
+        var bid = await bidService.PlaceAsync(UserId, auctionId, request, cancellationToken);
+        return CreatedAtAction(nameof(GetBidHistory), new { auctionId }, bid);
+    }
 
     [HttpGet("{auctionId:long}/bids")]
     [AllowAnonymous]
-    public Task<ActionResult<IReadOnlyList<BidItemDto>>> GetBidHistory(
+    public async Task<ActionResult<IReadOnlyList<BidDto>>> GetBidHistory(
         long auctionId,
         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Ok(await bidService.GetAuctionHistoryAsync(auctionId, ViewerId, cancellationToken));
 
     [HttpPost("{auctionId:long}/images")]
     [Authorize]
-    public Task<ActionResult<AuctionImageDto>> UploadImage(
+    public async Task<ActionResult<AuctionImageDto>> UploadImage(
         long auctionId,
         IFormFile file,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        await using var image = file.OpenReadStream();
+        var result = await auctionService.AddImageAsync(UserId, auctionId, image, cancellationToken);
+        return Created(result.Url, result);
+    }
 
     [HttpDelete("{auctionId:long}/images/{imageId:long}")]
     [Authorize]
-    public Task<IActionResult> RemoveImage(
+    public async Task<IActionResult> RemoveImage(
         long auctionId,
         long imageId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        await auctionService.RemoveImageAsync(UserId, auctionId, imageId, cancellationToken);
+        return NoContent();
+    }
 
+    /// <summary>Suggests a listing from the first photo; 501 when no generator is configured.</summary>
     [HttpPost("ai-suggestions")]
     [Authorize]
-    public Task<ActionResult<ListingSuggestion>> Suggest(
+    public async Task<ActionResult<ListingSuggestion>> Suggest(
         [FromForm] List<IFormFile> files,
         [FromServices] IAiDescriptionGenerator? generator,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        if (generator is null)
+            return Problem("AI suggestions are not configured.", statusCode: StatusCodes.Status501NotImplemented);
+        if (files.Count == 0)
+            return Problem("Add at least one photo.", statusCode: StatusCodes.Status422UnprocessableEntity);
 
+        await using var image = files[0].OpenReadStream();
+        return Ok(await generator.SuggestAsync(image, cancellationToken));
+    }
+
+    /// <summary>Every auction event; clients refetch their filtered list when one arrives.</summary>
     [HttpGet("events")]
     [AllowAnonymous]
     [Produces("text/event-stream")]
-    public Task SubscribeAll(
-        [FromQuery] AuctionSearchCriteria criteria,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public Task SubscribeAll(CancellationToken cancellationToken) =>
+        WriteEventsAsync(eventStream.SubscribeAsync(cancellationToken), cancellationToken);
 
     [HttpGet("{auctionId:long}/events")]
     [AllowAnonymous]
     [Produces("text/event-stream")]
-    public Task SubscribeAuction(
-        long auctionId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public Task SubscribeAuction(long auctionId, CancellationToken cancellationToken) =>
+        WriteEventsAsync(
+            eventStream.SubscribeAsync(cancellationToken).Where(notification => notification.AuctionId == auctionId),
+            cancellationToken);
+
+    /// <summary>Flushes the headers first, so clients see the open stream before the first event.</summary>
+    private async Task WriteEventsAsync(
+        IAsyncEnumerable<AuctionNotificationDto> notifications,
+        CancellationToken cancellationToken)
+    {
+        Response.ContentType = "text/event-stream";
+        Response.Headers.CacheControl = "no-cache";
+        HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        await Response.Body.FlushAsync(cancellationToken);
+
+        var items = notifications.Select(notification =>
+            new SseItem<AuctionNotificationDto>(notification, notification.Type)
+            {
+                EventId = notification.Id.ToString(CultureInfo.InvariantCulture),
+            });
+        await SseFormatter.WriteAsync(
+            items,
+            Response.Body,
+            (item, writer) =>
+            {
+                using var json = new Utf8JsonWriter(writer);
+                JsonSerializer.Serialize(json, item.Data, JsonSerializerOptions.Web);
+            },
+            cancellationToken);
+    }
 }

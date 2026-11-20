@@ -10,7 +10,7 @@ import { QueryError } from "../components/QueryError";
 import { AuthLayout } from "../features/auth/AuthLayout";
 import { registerSchema } from "../features/auth/schemas";
 import { useRedirectTarget } from "../features/auth/useRedirectTarget";
-import { PASSWORD_MIN, USER_NAME_MAX } from "../lib/limits";
+import { PASSWORD_HINT, USER_NAME_MAX } from "../lib/limits";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -76,7 +76,7 @@ export default function RegisterPage() {
           />
           <PasswordInput
             label="Password"
-            description={`At least ${PASSWORD_MIN} characters`}
+            description={PASSWORD_HINT}
             autoComplete="new-password"
             withAsterisk
             {...form.getInputProps("password")}
