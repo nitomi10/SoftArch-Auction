@@ -1,0 +1,17 @@
+# Development image: full SDK with hot reload. Source is bind-mounted by compose.dev.yaml,
+# so this image only primes the NuGet cache for fast first-run restores.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine
+WORKDIR /src
+
+# Restore first so packages are cached in the image layer; the bind mount overlays the source at run.
+COPY AuctionHouse.slnx ./
+COPY src/AuctionHouse.Api/AuctionHouse.Api.csproj src/AuctionHouse.Api/
+COPY src/AuctionHouse.Business/AuctionHouse.Business.csproj src/AuctionHouse.Business/
+COPY src/AuctionHouse.Data/AuctionHouse.Data.csproj src/AuctionHouse.Data/
+RUN dotnet restore src/AuctionHouse.Api/AuctionHouse.Api.csproj
+
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+
+# Recompile and restarts on source changes (~hot-reload)
+ENTRYPOINT ["dotnet", "watch", "run", "--project", "src/AuctionHouse.Api", "--non-interactive"]

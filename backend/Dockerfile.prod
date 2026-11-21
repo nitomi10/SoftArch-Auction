@@ -1,0 +1,25 @@
+# Build stage: restore and publish against the full SDK
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+WORKDIR /src
+
+# Restore first so the layer is cached unless a project file changes.
+COPY AuctionHouse.slnx ./
+COPY src/AuctionHouse.Api/AuctionHouse.Api.csproj src/AuctionHouse.Api/
+COPY src/AuctionHouse.Business/AuctionHouse.Business.csproj src/AuctionHouse.Business/
+COPY src/AuctionHouse.Data/AuctionHouse.Data.csproj src/AuctionHouse.Data/
+RUN dotnet restore src/AuctionHouse.Api/AuctionHouse.Api.csproj
+
+COPY . .
+RUN dotnet publish src/AuctionHouse.Api/AuctionHouse.Api.csproj \
+    -c Release -o /app --no-restore
+
+# Runtime stage: ASP.NET runtime only, running as the non-root user the image ships with
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
+WORKDIR /app
+COPY --from=build /app ./
+
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "AuctionHouse.Api.dll"]

@@ -1,0 +1,7 @@
+# Host build outputs and local tooling; the image restores and builds from source.
+**/bin/
+**/obj/
+**/*.user
+Dockerfile.dev
+Dockerfile.prod
+.dockerignore

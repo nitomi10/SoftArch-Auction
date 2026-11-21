@@ -40,9 +40,8 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": {
-        target: "https://localhost:7084",
+        target: "http://localhost:8080",
         changeOrigin: true,
-        // The ASP.NET Core development certificate is trusted by browsers, not by Node.
         secure: false,
       },
     },

@@ -1,0 +1,96 @@
+services:
+  reverseproxy:
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+    restart: unless-stopped
+    volumes:
+    - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    - ./auctionhouse.local.crt:/etc/ssl/certs/auctionhouse.local.crt:ro
+    - ./auctionhouse.local.key:/etc/ssl/private/auctionhouse.local.key:ro
+    - ./frontend/dist:/www/data:ro
+    networks:
+    - web
+    - api
+    ports:
+    - 80:8080
+    - 443:8443
+  backend:
+    image: auctionhouse-backend:prod
+    build:
+      context: backend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    environment:
+    - ASPNETCORE_ENVIRONMENT=Production
+    - ASPNETCORE_HTTP_PORTS=8080
+    - UseMockServices=false
+    # Limit logging to info and above to avoid excessive output
+    - Logging__LogLevel__Default=Information
+    - Logging__LogLevel__Microsoft.AspNetCore=Warning
+    # Enforce same-site Lax cookies; CORS is unnecessary though (frontend behind nginx)
+    - Cookie__SameSite=Lax
+    # Connection details for PostgreSQL and the Garage S3 endpoint
+    - ConnectionStrings__AuctionHouse=Host=database;Port=5432;Database=auctionhouse;Username=postgres;Password=${POSTGRES_PASSWORD}
+    - AWS__ServiceURL=http://objectstorage:3900
+    - AWS_ACCESS_KEY_ID=${GARAGE_DEFAULT_ACCESS_KEY}
+    - AWS_SECRET_ACCESS_KEY=${GARAGE_DEFAULT_SECRET_KEY}
+    - Storage__BucketName=auctionhouse
+    networks:
+    - api
+    - storage
+  database:
+    image: postgres:18.6-alpine3.24@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    restart: unless-stopped
+    user: postgres
+    cap_drop:
+    - ALL
+    cap_add:
+    - CHOWN
+    - FOWNER
+    - SETGID
+    - SETUID
+    security_opt:
+    - no-new-privileges
+    read_only: true
+    tmpfs:
+    - /tmp
+    - /run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 1s
+      retries: 5
+      start_period: 5s
+      start_interval: 1s
+    environment:
+    - POSTGRES_DB=auctionhouse
+    - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+    - database_data:/var/lib/postgresql
+    networks:
+    - storage
+  objectstorage:
+    image: dxflrs/garage:v2.5.0
+    restart: unless-stopped
+    entrypoint: ["/garage"]
+    command: ["server", "--single-node", "--default-bucket"]
+    environment:
+    - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET}
+    - GARAGE_DEFAULT_ACCESS_KEY=${GARAGE_DEFAULT_ACCESS_KEY}
+    - GARAGE_DEFAULT_SECRET_KEY=${GARAGE_DEFAULT_SECRET_KEY}
+    - GARAGE_DEFAULT_BUCKET=auctionhouse
+    volumes:
+    - ./garage.toml:/etc/garage.toml:ro
+    - objectstorage_meta:/var/lib/garage/meta
+    - objectstorage_data:/var/lib/garage/data
+    networks:
+    - storage
+
+networks:
+  web:
+  api:
+  storage:
+
+volumes:
+  database_data:
+  objectstorage_meta:
+  objectstorage_data:

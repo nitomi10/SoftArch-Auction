@@ -4,7 +4,7 @@ import type { Api, AuctionInput } from "../src/api/types";
 
 /**
  * Smoke test against a running backend, driven through the frontend's own `Api` abstraction.
- * Opt-in: `VITE_API_BASE_URL=https://localhost:7084/api vp test run tests/live.test.ts`
+ * Opt-in: `VITE_API_BASE_URL=http://localhost:8080/api vp test run tests/live.test.ts`
  *
  * Handlers may fail with 5xx while they are unimplemented; what must hold is that
  * every path exists and every request is well-formed, i.e. routing and model binding accept it.

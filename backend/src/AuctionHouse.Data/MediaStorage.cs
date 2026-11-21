@@ -2,6 +2,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using AuctionHouse.Business.Services;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using System.Buffers.Text;
 
@@ -12,10 +13,11 @@ public sealed class MediaStorage : IMediaStorage
     private readonly IAmazonS3 _s3;
     private readonly string _bucket;
 
-    public MediaStorage(IAmazonS3 s3)
+    public MediaStorage(IAmazonS3 s3, IConfiguration configuration)
     {
         _s3 = s3;
-        _bucket = "auctionhouse"; // TODO: extract it to a configuration object passed via DI
+        // Overridable with Storage__BucketName; the object storage bucket is named "auctionhouse" by default.
+        _bucket = configuration["Storage:BucketName"] ?? "auctionhouse";
     }
 
     public async Task<string> SaveAsync(Stream image, CancellationToken cancellationToken)

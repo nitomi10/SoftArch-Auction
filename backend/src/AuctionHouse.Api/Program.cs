@@ -7,8 +7,8 @@ using AuctionHouse.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// UseMockServices=true (launch profile "mock") runs without PostgreSQL: Identity uses an in-memory
-// database and the business services are replaced by in-memory mocks.
+// UseMockServices=true runs without PostgreSQL or object storage: Identity uses an in-memory
+// database and the business services are replaced by in-memory mocks. Set via environment variable.
 var useMocks = builder.Configuration.GetValue<bool>("UseMockServices");
 builder.Services.AddDataLayer(builder.Configuration, useInMemoryDatabase: useMocks);
 builder.Services.AddBusinessLayer(useMocks);
@@ -22,7 +22,9 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.Name = "auctionhouse.auth";
     o.Cookie.HttpOnly = true;
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    o.Cookie.SameSite = SameSiteMode.None; // TODO: change back to Lax when the frontend is served from a different domain than the API
+    // Lax by default (works when the frontend is on the same origin).
+    // Set Cookie__SameSite to override.
+    o.Cookie.SameSite = builder.Configuration.GetValue("Cookie:SameSite", SameSiteMode.Lax);
     o.ExpireTimeSpan = TimeSpan.FromDays(14);
     o.SlidingExpiration = true;
 
@@ -38,11 +40,15 @@ builder.Services.ConfigureApplicationCookie(o =>
     };
 });
 
-builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
-    .WithOrigins("http://localhost:5173")
-    .AllowAnyHeader()
-    .AllowAnyMethod()
-    .AllowCredentials()));
+// CORS is only needed when the browser talks to the API cross-origin (e.g., frontend dev server).
+// In production, nginx serves everything same-origin, so Cors__AllowedOrigins is left unset.
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (corsOrigins.Length > 0)
+    builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+        .WithOrigins(corsOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials()));
 
 var app = builder.Build();
 
@@ -60,9 +66,8 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseCors();
-
-app.UseHttpsRedirection();
+if (corsOrigins.Length > 0)
+    app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();

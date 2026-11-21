@@ -153,7 +153,7 @@ Implementation status: the mock services implement the whole API. The database-b
 `AuctionService`, `BidService` and `UserService` are still stubs; their repositories are implemented.
 ### API specification
 
-Base path: `/api`. In development the Vite dev server proxies `/api` to `https://localhost:7084`.
+Base path: `/api`. In development the Vite dev server proxies `/api` to `http://localhost:8080`.
 Requests carry the session cookie (`credentials: include`). IDs are 64-bit integers, dates are
 ISO 8601 UTC instants, and money is whole HUF. Lists are bare arrays. Errors are problem details.
 
