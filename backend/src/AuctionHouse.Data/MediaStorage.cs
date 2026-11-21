@@ -19,7 +19,7 @@ public sealed class MediaStorage : IMediaStorage
 
     public async Task<string> SaveAsync(Stream image, CancellationToken cancellationToken)
     {
-        var blobId = Guid.NewGuid().ToString();
+        var blobId = $"{Guid.NewGuid()}.png";
 
         var response = await _s3.PutObjectAsync(new PutObjectRequest
         {
