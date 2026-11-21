@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using AuctionHouse.Business.Dtos;
 using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Exceptions;
-using AuctionHouse.Business.Mapping;
 using AuctionHouse.Business.Services;
 using Microsoft.AspNetCore.Identity;
 
@@ -16,83 +14,92 @@ public sealed class MockAuctionService(
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    public Task<IReadOnlyList<AuctionDto>> SearchAsync(
-        AuctionFilterDto filter,
-        long? viewerUserId,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Auction>> SearchAsync(AuctionQuery query, CancellationToken cancellationToken)
     {
-        var q = filter.Q?.Trim() ?? "";
-        bool HasTag(AuctionDto auction, string tag) => auction.Tags.Contains(tag.Trim(), StringComparer.OrdinalIgnoreCase);
+        var text = query.Text?.Trim() ?? "";
+        bool HasTag(Auction auction, string tag) =>
+            auction.AuctionTags.Any(at => string.Equals(at.Tag.Name, tag.Trim(), StringComparison.OrdinalIgnoreCase));
         lock (state.Gate)
         {
-            var auctions = List(state.Auctions, viewerUserId).Where(auction =>
-                (auction.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                 || auction.Description.Contains(q, StringComparison.OrdinalIgnoreCase)
-                 || auction.Tags.Any(tag => tag.Contains(q, StringComparison.OrdinalIgnoreCase)))
-                && auction.CurrentPrice >= (filter.MinPrice ?? decimal.MinValue)
-                && auction.CurrentPrice <= (filter.MaxPrice ?? decimal.MaxValue)
-                && (filter.Status is null || auction.Status == filter.Status)
-                && (filter.Tags.Length == 0 || (filter.TagMode == TagMatchMode.All
-                    ? filter.Tags.All(tag => HasTag(auction, tag))
-                    : filter.Tags.Any(tag => HasTag(auction, tag))))
-                && (filter.StartsAfter is not { } startsAfter || auction.StartsAt >= startsAfter.ToUniversalTime())
-                && (filter.EndsBefore is not { } endsBefore || auction.EndsAt <= endsBefore.ToUniversalTime()));
+            var now = Now;
+            state.SettleEnded(now);
+            var auctions = state.Auctions.Where(auction =>
+                (auction.Title.Contains(text, StringComparison.OrdinalIgnoreCase)
+                 || auction.Description.Contains(text, StringComparison.OrdinalIgnoreCase)
+                 || auction.AuctionTags.Any(at => at.Tag.Name.Contains(text, StringComparison.OrdinalIgnoreCase)))
+                && auction.CurrentPrice >= (query.MinPrice ?? decimal.MinValue)
+                && auction.CurrentPrice <= (query.MaxPrice ?? decimal.MaxValue)
+                && (query.Status is null || auction.GetStatus(now) == query.Status)
+                && (query.Tags.Count == 0 || (query.TagMode == TagMatchMode.All
+                    ? query.Tags.All(tag => HasTag(auction, tag))
+                    : query.Tags.Any(tag => HasTag(auction, tag))))
+                && (query.StartsAfter is not { } startsAfter || auction.StartDate >= startsAfter.ToUniversalTime())
+                && (query.EndsBefore is not { } endsBefore || auction.EndDate <= endsBefore.ToUniversalTime()));
 
-            IReadOnlyList<AuctionDto> sorted = (filter.Sort switch
+            IReadOnlyList<Auction> sorted = (query.Sort switch
             {
-                AuctionSort.Newest => auctions.OrderByDescending(auction => auction.StartsAt),
+                AuctionSort.Newest => auctions.OrderByDescending(auction => auction.StartDate),
                 AuctionSort.PriceAsc => auctions.OrderBy(auction => auction.CurrentPrice),
                 AuctionSort.PriceDesc => auctions.OrderByDescending(auction => auction.CurrentPrice),
                 _ => auctions
-                    .OrderBy(auction => auction.Status is AuctionStatus.Closed or AuctionStatus.Cancelled)
-                    .ThenBy(auction => auction.EndsAt),
+                    .OrderBy(auction => auction.GetStatus(now) is AuctionStatus.Closed or AuctionStatus.Cancelled)
+                    .ThenBy(auction => auction.EndDate),
             }).ToList();
             return Task.FromResult(sorted);
         }
     }
 
-    public Task<AuctionDto?> GetByIdAsync(long auctionId, long? viewerUserId, CancellationToken cancellationToken)
+    public Task<Auction?> GetByIdAsync(long auctionId, CancellationToken cancellationToken)
     {
-        lock (state.Gate)
-            return Task.FromResult(List(state.Auctions.Where(auction => auction.AuctionId == auctionId), viewerUserId)
-                .SingleOrDefault());
-    }
-
-    public async Task<AuctionDto> CreateAsync(long sellerUserId, AuctionInputDto request, CancellationToken cancellationToken)
-    {
-        Validate(request);
-        var seller = await users.FindByIdAsync(sellerUserId.ToString()) ?? throw new NotFoundException("User not found.");
-        AuctionDto result;
         lock (state.Gate)
         {
-            var auction = request.ToEntity(sellerUserId);
-            auction.AuctionId = state.NextId();
-            auction.Seller = seller;
-            SetTags(auction, request.Tags);
-            state.Auctions.Add(auction);
-            result = auction.ToDto(sellerUserId, Now, MockState.ImageUrl);
+            state.SettleEnded(Now);
+            return Task.FromResult(state.Auctions.SingleOrDefault(auction => auction.AuctionId == auctionId));
         }
-        events.Publish(AuctionEvents.Created, result.Id);
-        return result;
     }
 
-    public Task<AuctionDto> UpdateAsync(
+    public async Task<Auction> CreateAsync(
         long sellerUserId,
-        long auctionId,
-        AuctionInputDto request,
+        Auction draft,
+        IReadOnlyList<string> tags,
         CancellationToken cancellationToken)
     {
-        Validate(request);
-        AuctionDto result;
+        Validate(draft);
+        var seller = await users.FindByIdAsync(sellerUserId.ToString()) ?? throw new NotFoundException("User not found.");
         lock (state.Gate)
         {
-            var auction = Editable(sellerUserId, auctionId);
-            request.ApplyTo(auction);
-            SetTags(auction, request.Tags);
-            result = auction.ToDto(sellerUserId, Now, MockState.ImageUrl);
+            draft.SellerUserId = sellerUserId;
+            draft.AuctionId = state.NextId();
+            draft.Seller = seller;
+            SetTags(draft, tags);
+            state.Auctions.Add(draft);
+        }
+        events.Publish(AuctionEvents.Created, draft.AuctionId);
+        return draft;
+    }
+
+    public Task<Auction> UpdateAsync(
+        long sellerUserId,
+        long auctionId,
+        Auction draft,
+        IReadOnlyList<string> tags,
+        CancellationToken cancellationToken)
+    {
+        Validate(draft);
+        Auction auction;
+        lock (state.Gate)
+        {
+            auction = Editable(sellerUserId, auctionId);
+            auction.Title = draft.Title;
+            auction.Description = draft.Description;
+            auction.StartingPrice = draft.StartingPrice;
+            auction.MinIncrement = draft.MinIncrement;
+            auction.StartDate = draft.StartDate;
+            auction.EndDate = draft.EndDate;
+            SetTags(auction, tags);
         }
         events.Publish(AuctionEvents.Updated, auctionId);
-        return Task.FromResult(result);
+        return Task.FromResult(auction);
     }
 
     public Task DeleteAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken)
@@ -125,21 +132,29 @@ public sealed class MockAuctionService(
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<AuctionDto>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Auction>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken)
     {
         lock (state.Gate)
-            return Task.FromResult(List(state.Auctions.Where(auction => auction.SellerUserId == sellerUserId), sellerUserId));
+        {
+            state.SettleEnded(Now);
+            IReadOnlyList<Auction> result = state.Auctions.Where(auction => auction.SellerUserId == sellerUserId).ToList();
+            return Task.FromResult(result);
+        }
     }
 
-    public Task<IReadOnlyList<AuctionDto>> GetByBidderAsync(long bidderUserId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Auction>> GetByBidderAsync(long bidderUserId, CancellationToken cancellationToken)
     {
         lock (state.Gate)
-            return Task.FromResult(List(
-                state.Auctions.Where(auction => auction.Bids.Any(bid => bid.BuyerUserId == bidderUserId)),
-                bidderUserId));
+        {
+            state.SettleEnded(Now);
+            IReadOnlyList<Auction> result = state.Auctions
+                .Where(auction => auction.Bids.Any(bid => bid.BuyerUserId == bidderUserId))
+                .ToList();
+            return Task.FromResult(result);
+        }
     }
 
-    public async Task<AuctionImageDto> AddImageAsync(
+    public async Task<Media> AddImageAsync(
         long sellerUserId,
         long auctionId,
         Stream image,
@@ -162,7 +177,7 @@ public sealed class MockAuctionService(
             Editable(sellerUserId, auctionId).Media.Add(media);
         }
         events.Publish(AuctionEvents.Updated, auctionId);
-        return media.ToDto(MockState.ImageUrl);
+        return media;
     }
 
     public Task RemoveImageAsync(long sellerUserId, long auctionId, long imageId, CancellationToken cancellationToken)
@@ -183,13 +198,6 @@ public sealed class MockAuctionService(
         lock (state.Gate)
             state.SettleEnded(Now);
         return Task.CompletedTask;
-    }
-
-    private IReadOnlyList<AuctionDto> List(IEnumerable<Auction> auctions, long? viewerUserId)
-    {
-        var now = Now;
-        state.SettleEnded(now);
-        return auctions.Select(auction => auction.ToDto(viewerUserId, now, MockState.ImageUrl)).ToList();
     }
 
     private Auction Owned(long sellerUserId, long auctionId)
@@ -216,13 +224,13 @@ public sealed class MockAuctionService(
         return auction;
     }
 
-    private void Validate(AuctionInputDto request)
+    private void Validate(Auction draft)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Description))
+        if (string.IsNullOrWhiteSpace(draft.Title) || string.IsNullOrWhiteSpace(draft.Description))
             throw new ValidationException("Add a title and a description.");
-        if (request.StartingPrice < 0 || request.BidIncrement < 1)
+        if (draft.StartingPrice < 0 || draft.MinIncrement < 1)
             throw new ValidationException("Prices must be positive.");
-        if (request.StartsAt <= Now || request.EndsAt <= request.StartsAt)
+        if (draft.StartDate <= Now || draft.EndDate <= draft.StartDate)
             throw new ValidationException("Choose a future start time and an end time after it.");
     }
 

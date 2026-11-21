@@ -1,7 +1,5 @@
-using AuctionHouse.Business.Dtos;
 using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Exceptions;
-using AuctionHouse.Business.Mapping;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,7 +28,7 @@ public sealed class MockState
         Seed(seller, 1, "Oak & linen armchair", "Solid oak frame with washed linen upholstery.", "Furniture", now.AddHours(-2), now.AddDays(1));
         Seed(seller, 2, "Evening light - framed print", "Terracotta and sage, in a natural oak frame.", "Art & objects", now.AddDays(1), now.AddDays(3));
         Seed(seller, 3, "Collected design classics", "Five volumes on architecture and typography.", "Books", now.AddDays(-4), now.AddDays(-2));
-        Balances[BuyerId] = new BalanceDto(200_000, 0);
+        Balances[BuyerId] = new Balance(200_000, 0);
     }
 
     /// <summary>Creates the buyer and the seller of the sample auctions as Identity users.</summary>
@@ -52,7 +50,7 @@ public sealed class MockState
 
     public List<Auction> Auctions { get; } = [];
 
-    public Dictionary<long, BalanceDto> Balances { get; } = [];
+    public Dictionary<long, Balance> Balances { get; } = [];
 
     public List<ExternalPayment> Payments { get; } = [];
 
@@ -64,16 +62,13 @@ public sealed class MockState
     /// <summary>The bid plus the 5% buyer fee, rounded up to whole HUF.</summary>
     public static decimal Reserved(decimal amount) => amount + Math.Ceiling(amount * 0.05m);
 
-    /// <summary>Images are stored inline, so the blob id already is the URL.</summary>
-    public static string ImageUrl(string blobId) => blobId;
-
     public Auction Find(long auctionId) =>
         Auctions.Find(auction => auction.AuctionId == auctionId) ?? throw new NotFoundException("Auction not found.");
 
-    public BalanceDto Adjust(long userId, decimal available, decimal locked)
+    public Balance Adjust(long userId, decimal available, decimal locked)
     {
-        var balance = Balances.GetValueOrDefault(userId, new BalanceDto(0, 0));
-        return Balances[userId] = new BalanceDto(balance.Available + available, balance.Locked + locked);
+        var balance = Balances.GetValueOrDefault(userId, new Balance(0, 0));
+        return Balances[userId] = new Balance(balance.Available + available, balance.Locked + locked);
     }
 
     /// <summary>Pays the seller or refunds the leader once an auction has ended or was cancelled.</summary>
@@ -94,9 +89,18 @@ public sealed class MockState
 
     private void Seed(ApplicationUser seller, long id, string title, string description, string tag, DateTime start, DateTime end)
     {
-        var auction = new AuctionInputDto(title, description, 10_000, 1_000, start, end, []).ToEntity(seller.Id);
-        auction.AuctionId = id;
-        auction.Seller = seller;
+        var auction = new Auction
+        {
+            AuctionId = id,
+            SellerUserId = seller.Id,
+            Title = title,
+            Description = description,
+            StartingPrice = 10_000,
+            MinIncrement = 1_000,
+            StartDate = start,
+            EndDate = end,
+            Seller = seller,
+        };
         auction.AuctionTags.Add(new AuctionTag { Tag = new Tag { Name = tag } });
         var svg = $"<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><rect width='640' height='480' fill='#d7c3a5'/></svg>";
         auction.Media.Add(new Media { MediaId = id, AuctionId = id, BlobId = $"data:image/svg+xml,{Uri.EscapeDataString(svg)}" });

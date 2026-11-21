@@ -1,28 +1,16 @@
-namespace AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 
-public enum AuctionStatus
-{
-    Upcoming,
-    Active,
-    Closed,
-    Cancelled
-}
-
-public enum AuctionSort
-{
-    Ending,
-    Newest,
-    PriceAsc,
-    PriceDesc
-}
-
-public enum TagMatchMode
-{
-    Any,
-    All
-}
+namespace AuctionHouse.Api.Dtos;
 
 public sealed record AuctionImageDto(long Id, string Url);
+
+public sealed record ListingSuggestionDto(string Title, string Description);
+
+/// <summary>Server-sent event payload; <see cref="Type"/> is the event name and <see cref="Id"/> its SSE id.</summary>
+public sealed record AuctionNotificationDto(
+    long Id,
+    string Type,
+    long AuctionId);
 
 public sealed record AuctionDto(
     long Id,
@@ -72,5 +60,3 @@ public sealed class AuctionFilterDto
 
     public AuctionSort Sort { get; init; } = AuctionSort.Ending;
 }
-
-public sealed record ListingSuggestion(string Title, string Description);

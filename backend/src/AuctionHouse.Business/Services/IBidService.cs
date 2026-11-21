@@ -1,18 +1,15 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 
 namespace AuctionHouse.Business.Services;
 
 public interface IBidService
 {
-    Task<BidDto> PlaceAsync(
+    Task<Bid> PlaceAsync(
         long buyerUserId,
         long auctionId,
-        PlaceBidDto request,
+        decimal amount,
         CancellationToken cancellationToken);
 
-    /// <summary><paramref name="viewerUserId"/> sets <see cref="BidDto.IsMine"/>.</summary>
-    Task<IReadOnlyList<BidDto>> GetAuctionHistoryAsync(
-        long auctionId,
-        long? viewerUserId,
-        CancellationToken cancellationToken);
+    /// <summary>The auction's bids, highest first.</summary>
+    Task<IReadOnlyList<Bid>> GetAuctionHistoryAsync(long auctionId, CancellationToken cancellationToken);
 }

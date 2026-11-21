@@ -1,4 +1,3 @@
-using AuctionHouse.Business.Dtos;
 using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -26,15 +25,15 @@ public sealed class AuctionRepository : IAuctionRepository
         WithDetails().FirstOrDefaultAsync(auction => auction.AuctionId == auctionId, cancellationToken);
 
     public async Task<IReadOnlyList<Auction>> SearchAsync(
-        AuctionFilterDto filter,
+        AuctionQuery filter,
         DateTime now,
         CancellationToken cancellationToken)
     {
         var query = WithDetails().AsNoTracking();
 
-        if (!string.IsNullOrWhiteSpace(filter.Q))
+        if (!string.IsNullOrWhiteSpace(filter.Text))
         {
-            var q = filter.Q.Trim().ToLower();
+            var q = filter.Text.Trim().ToLower();
             query = query.Where(auction =>
                 auction.Title.ToLower().Contains(q)
                 || auction.Description.ToLower().Contains(q)

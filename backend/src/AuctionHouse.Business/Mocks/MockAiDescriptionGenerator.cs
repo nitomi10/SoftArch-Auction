@@ -1,4 +1,4 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Services;
 
 namespace AuctionHouse.Business.Mocks;

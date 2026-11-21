@@ -1,4 +1,3 @@
-using AuctionHouse.Business.Dtos;
 using AuctionHouse.Business.Entities;
 
 namespace AuctionHouse.Business.Repositories;
@@ -10,7 +9,7 @@ public interface IAuctionRepository
 
     /// <summary><paramref name="now"/> resolves the status filter.</summary>
     Task<IReadOnlyList<Auction>> SearchAsync(
-        AuctionFilterDto filter,
+        AuctionQuery query,
         DateTime now,
         CancellationToken cancellationToken);
 

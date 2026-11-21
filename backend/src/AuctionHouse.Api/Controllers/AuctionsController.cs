@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net.ServerSentEvents;
 using System.Security.Claims;
 using System.Text.Json;
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Api.Dtos;
+using AuctionHouse.Api.Mapping;
+using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -15,7 +17,8 @@ namespace AuctionHouse.Api.Controllers;
 public sealed class AuctionsController(
     IAuctionService auctionService,
     IBidService bidService,
-    IAuctionEventStream eventStream) : ControllerBase
+    IAuctionEventStream eventStream,
+    TimeProvider timeProvider) : ControllerBase
 {
     /// <summary>The signed-in user, or <c>null</c> on anonymous requests.</summary>
     private long? ViewerId =>
@@ -24,12 +27,23 @@ public sealed class AuctionsController(
     /// <summary>The signed-in user on <c>[Authorize]</c> endpoints.</summary>
     private long UserId => ViewerId!.Value;
 
+    private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
+
+    /// <summary>Resolves a stored blob id to a URL the browser can request. Images are stored inline
+    /// (data URIs), so the blob id already is the URL.</summary>
+    private static string ImageUrl(string blobId) => blobId;
+
+    private AuctionDto ToDto(Business.Entities.Auction auction) => auction.ToDto(ViewerId, Now, ImageUrl);
+
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<IReadOnlyList<AuctionDto>>> Search(
         [FromQuery] AuctionFilterDto filter,
-        CancellationToken cancellationToken) =>
-        Ok(await auctionService.SearchAsync(filter, ViewerId, cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        var auctions = await auctionService.SearchAsync(filter.ToQuery(), cancellationToken);
+        return Ok(auctions.Select(ToDto).ToList());
+    }
 
     [HttpPost]
     [Authorize]
@@ -37,8 +51,8 @@ public sealed class AuctionsController(
         AuctionInputDto request,
         CancellationToken cancellationToken)
     {
-        var auction = await auctionService.CreateAsync(UserId, request, cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { auctionId = auction.Id }, auction);
+        var auction = await auctionService.CreateAsync(UserId, request.ToEntity(), request.Tags, cancellationToken);
+        return CreatedAtAction(nameof(GetById), new { auctionId = auction.AuctionId }, ToDto(auction));
     }
 
     [HttpGet("{auctionId:long}")]
@@ -46,8 +60,8 @@ public sealed class AuctionsController(
     public async Task<ActionResult<AuctionDto>> GetById(
         long auctionId,
         CancellationToken cancellationToken) =>
-        await auctionService.GetByIdAsync(auctionId, ViewerId, cancellationToken) is { } auction
-            ? Ok(auction)
+        await auctionService.GetByIdAsync(auctionId, cancellationToken) is { } auction
+            ? Ok(ToDto(auction))
             : NotFound();
 
     [HttpPut("{auctionId:long}")]
@@ -55,8 +69,11 @@ public sealed class AuctionsController(
     public async Task<ActionResult<AuctionDto>> Update(
         long auctionId,
         AuctionInputDto request,
-        CancellationToken cancellationToken) =>
-        Ok(await auctionService.UpdateAsync(UserId, auctionId, request, cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        var auction = await auctionService.UpdateAsync(UserId, auctionId, request.ToEntity(), request.Tags, cancellationToken);
+        return Ok(ToDto(auction));
+    }
 
     [HttpDelete("{auctionId:long}")]
     [Authorize]
@@ -89,16 +106,19 @@ public sealed class AuctionsController(
         PlaceBidDto request,
         CancellationToken cancellationToken)
     {
-        var bid = await bidService.PlaceAsync(UserId, auctionId, request, cancellationToken);
-        return CreatedAtAction(nameof(GetBidHistory), new { auctionId }, bid);
+        var bid = await bidService.PlaceAsync(UserId, auctionId, request.Amount, cancellationToken);
+        return CreatedAtAction(nameof(GetBidHistory), new { auctionId }, bid.ToDto(ViewerId));
     }
 
     [HttpGet("{auctionId:long}/bids")]
     [AllowAnonymous]
     public async Task<ActionResult<IReadOnlyList<BidDto>>> GetBidHistory(
         long auctionId,
-        CancellationToken cancellationToken) =>
-        Ok(await bidService.GetAuctionHistoryAsync(auctionId, ViewerId, cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        var bids = await bidService.GetAuctionHistoryAsync(auctionId, cancellationToken);
+        return Ok(bids.Select(bid => bid.ToDto(ViewerId)).ToList());
+    }
 
     [HttpPost("{auctionId:long}/images")]
     [Authorize]
@@ -108,7 +128,8 @@ public sealed class AuctionsController(
         CancellationToken cancellationToken)
     {
         await using var image = file.OpenReadStream();
-        var result = await auctionService.AddImageAsync(UserId, auctionId, image, cancellationToken);
+        var media = await auctionService.AddImageAsync(UserId, auctionId, image, cancellationToken);
+        var result = media.ToDto(ImageUrl);
         return Created(result.Url, result);
     }
 
@@ -126,7 +147,7 @@ public sealed class AuctionsController(
     /// <summary>Suggests a listing from the first photo; 501 when no generator is configured.</summary>
     [HttpPost("ai-suggestions")]
     [Authorize]
-    public async Task<ActionResult<ListingSuggestion>> Suggest(
+    public async Task<ActionResult<ListingSuggestionDto>> Suggest(
         [FromForm] List<IFormFile> files,
         [FromServices] IAiDescriptionGenerator? generator,
         CancellationToken cancellationToken)
@@ -137,7 +158,8 @@ public sealed class AuctionsController(
             return Problem("Add at least one photo.", statusCode: StatusCodes.Status422UnprocessableEntity);
 
         await using var image = files[0].OpenReadStream();
-        return Ok(await generator.SuggestAsync(image, cancellationToken));
+        var suggestion = await generator.SuggestAsync(image, cancellationToken);
+        return Ok(suggestion.ToDto());
     }
 
     /// <summary>Every auction event; clients refetch their filtered list when one arrives.</summary>
@@ -157,7 +179,7 @@ public sealed class AuctionsController(
 
     /// <summary>Flushes the headers first, so clients see the open stream before the first event.</summary>
     private async Task WriteEventsAsync(
-        IAsyncEnumerable<AuctionNotificationDto> notifications,
+        IAsyncEnumerable<AuctionNotification> notifications,
         CancellationToken cancellationToken)
     {
         Response.ContentType = "text/event-stream";
@@ -166,7 +188,7 @@ public sealed class AuctionsController(
         await Response.Body.FlushAsync(cancellationToken);
 
         var items = notifications.Select(notification =>
-            new SseItem<AuctionNotificationDto>(notification, notification.Type)
+            new SseItem<AuctionNotificationDto>(notification.ToDto(), notification.Type)
             {
                 EventId = notification.Id.ToString(CultureInfo.InvariantCulture),
             });

@@ -1,4 +1,4 @@
-namespace AuctionHouse.Business.Dtos;
+namespace AuctionHouse.Api.Dtos;
 
 public record RegisterDto(
     string Email,

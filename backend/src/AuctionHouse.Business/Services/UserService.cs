@@ -1,4 +1,4 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Repositories;
 
 namespace AuctionHouse.Business.Services;
@@ -14,38 +14,29 @@ public sealed class UserService : IUserService
     {
     }
 
-    public Task<UserDto?> GetUserAsync(long userId, CancellationToken cancellationToken)
-    {
+    public Task<ApplicationUser?> GetUserAsync(long userId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 
-    public Task<UserDto> UpdateUserAsync(long userId, UpdateProfileDto user, CancellationToken cancellationToken)
-    {
+    public Task<ApplicationUser> UpdateUserAsync(
+        long userId,
+        string fullName,
+        string email,
+        string? password,
+        CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 
-    public Task DeleteUserAsync(long userId, CancellationToken cancellationToken)
-    {
+    public Task DeleteUserAsync(long userId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 
-    public Task<BalanceDto> GetBalanceAsync(long userId, CancellationToken cancellationToken)
-    {
+    public Task<Balance> GetBalanceAsync(long userId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 
-    public Task<BalanceDto> DepositAsync(long userId, BalanceChangeDto deposit, CancellationToken cancellationToken)
-    {
+    public Task<Balance> DepositAsync(long userId, decimal amount, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 
-    public Task<BalanceDto> WithdrawAsync(long userId, BalanceChangeDto withdraw, CancellationToken cancellationToken)
-    {
+    public Task<Balance> WithdrawAsync(long userId, decimal amount, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 
-    public Task<IReadOnlyList<TransactionDto>> GetTransactionsAsync(long userId, CancellationToken cancellationToken)
-    {
+    public Task<IReadOnlyList<ExternalPayment>> GetTransactionsAsync(long userId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
-    }
 }

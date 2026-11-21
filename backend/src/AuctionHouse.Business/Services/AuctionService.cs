@@ -1,4 +1,4 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Repositories;
 
 namespace AuctionHouse.Business.Services;
@@ -15,25 +15,24 @@ public sealed class AuctionService : IAuctionService
     {
     }
 
-    public Task<IReadOnlyList<AuctionDto>> SearchAsync(
-        AuctionFilterDto filter,
-        long? viewerUserId,
-        CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<Auction>> SearchAsync(AuctionQuery query, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<AuctionDto?> GetByIdAsync(long auctionId, long? viewerUserId, CancellationToken cancellationToken) =>
+    public Task<Auction?> GetByIdAsync(long auctionId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<AuctionDto> CreateAsync(
+    public Task<Auction> CreateAsync(
         long sellerUserId,
-        AuctionInputDto request,
+        Auction draft,
+        IReadOnlyList<string> tags,
         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<AuctionDto> UpdateAsync(
+    public Task<Auction> UpdateAsync(
         long sellerUserId,
         long auctionId,
-        AuctionInputDto request,
+        Auction draft,
+        IReadOnlyList<string> tags,
         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
@@ -46,17 +45,13 @@ public sealed class AuctionService : IAuctionService
     public Task CloseEarlyAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<IReadOnlyList<AuctionDto>> GetBySellerAsync(
-        long sellerUserId,
-        CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<Auction>> GetBySellerAsync(        long sellerUserId,         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<IReadOnlyList<AuctionDto>> GetByBidderAsync(
-        long bidderUserId,
-        CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<Auction>> GetByBidderAsync(        long bidderUserId,         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<AuctionImageDto> AddImageAsync(
+    public async Task<Media> AddImageAsync(
         long sellerUserId,
         long auctionId,
         Stream image,

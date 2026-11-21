@@ -1,29 +1,26 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 
 namespace AuctionHouse.Business.Services;
 
 public interface IUserService
 {
-    Task<UserDto?> GetUserAsync(long userId, CancellationToken cancellationToken);
+    Task<ApplicationUser?> GetUserAsync(long userId, CancellationToken cancellationToken);
 
-    Task<UserDto> UpdateUserAsync(
+    /// <summary><paramref name="password"/> is only changed when non-null.</summary>
+    Task<ApplicationUser> UpdateUserAsync(
         long userId,
-        UpdateProfileDto user,
+        string fullName,
+        string email,
+        string? password,
         CancellationToken cancellationToken);
 
     Task DeleteUserAsync(long userId, CancellationToken cancellationToken);
 
-    Task<BalanceDto> GetBalanceAsync(long userId, CancellationToken cancellationToken);
+    Task<Balance> GetBalanceAsync(long userId, CancellationToken cancellationToken);
 
-    Task<BalanceDto> DepositAsync(
-        long userId,
-        BalanceChangeDto deposit,
-        CancellationToken cancellationToken);
+    Task<Balance> DepositAsync(long userId, decimal amount, CancellationToken cancellationToken);
 
-    Task<BalanceDto> WithdrawAsync(
-        long userId,
-        BalanceChangeDto withdraw,
-        CancellationToken cancellationToken);
+    Task<Balance> WithdrawAsync(long userId, decimal amount, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<TransactionDto>> GetTransactionsAsync(long userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ExternalPayment>> GetTransactionsAsync(long userId, CancellationToken cancellationToken);
 }

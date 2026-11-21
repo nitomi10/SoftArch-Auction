@@ -1,4 +1,4 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Repositories;
 
 namespace AuctionHouse.Business.Services;
@@ -14,16 +14,13 @@ public sealed class BidService : IBidService
     {
     }
 
-    public Task<BidDto> PlaceAsync(
+    public Task<Bid> PlaceAsync(
         long buyerUserId,
         long auctionId,
-        PlaceBidDto request,
+        decimal amount,
         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<IReadOnlyList<BidDto>> GetAuctionHistoryAsync(
-        long auctionId,
-        long? viewerUserId,
-        CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<Bid>> GetAuctionHistoryAsync(long auctionId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 }

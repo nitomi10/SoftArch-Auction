@@ -1,4 +1,4 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 
 namespace AuctionHouse.Business.Services;
 
@@ -6,5 +6,5 @@ public interface IAuctionEventStream
 {
     void Publish(string type, long auctionId);
 
-    IAsyncEnumerable<AuctionNotificationDto> SubscribeAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<AuctionNotification> SubscribeAsync(CancellationToken cancellationToken);
 }

@@ -1,26 +1,30 @@
-using AuctionHouse.Business.Dtos;
+using AuctionHouse.Business.Entities;
 
 namespace AuctionHouse.Business.Services;
 
-/// <summary><c>viewerUserId</c> is the signed-in user, if any, and sets <see cref="AuctionDto.IsLeading"/>.</summary>
+/// <summary>
+/// Auction use cases. Everything crossing this boundary is a business entity or a primitive; the
+/// presentation layer owns the wire contracts and maps entities to them (including any viewer-relative
+/// projection and media URLs).
+/// </summary>
 public interface IAuctionService
 {
-    Task<IReadOnlyList<AuctionDto>> SearchAsync(
-        AuctionFilterDto filter,
-        long? viewerUserId,
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<Auction>> SearchAsync(AuctionQuery query, CancellationToken cancellationToken);
 
-    Task<AuctionDto?> GetByIdAsync(long auctionId, long? viewerUserId, CancellationToken cancellationToken);
+    Task<Auction?> GetByIdAsync(long auctionId, CancellationToken cancellationToken);
 
-    Task<AuctionDto> CreateAsync(
+    /// <summary>Creates an auction for <paramref name="sellerUserId"/> from the given draft and tag names.</summary>
+    Task<Auction> CreateAsync(
         long sellerUserId,
-        AuctionInputDto request,
+        Auction draft,
+        IReadOnlyList<string> tags,
         CancellationToken cancellationToken);
 
-    Task<AuctionDto> UpdateAsync(
+    Task<Auction> UpdateAsync(
         long sellerUserId,
         long auctionId,
-        AuctionInputDto request,
+        Auction draft,
+        IReadOnlyList<string> tags,
         CancellationToken cancellationToken);
 
     Task DeleteAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken);
@@ -29,15 +33,11 @@ public interface IAuctionService
 
     Task CloseEarlyAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<AuctionDto>> GetBySellerAsync(
-        long sellerUserId,
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<Auction>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<AuctionDto>> GetByBidderAsync(
-        long bidderUserId,
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<Auction>> GetByBidderAsync(long bidderUserId, CancellationToken cancellationToken);
 
-    Task<AuctionImageDto> AddImageAsync(
+    Task<Media> AddImageAsync(
         long sellerUserId,
         long auctionId,
         Stream image,

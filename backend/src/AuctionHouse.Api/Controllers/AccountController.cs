@@ -1,6 +1,6 @@
+using AuctionHouse.Api.Dtos;
+using AuctionHouse.Api.Mapping;
 using AuctionHouse.Business.Entities;
-using AuctionHouse.Business.Dtos;
-using AuctionHouse.Business.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -28,7 +28,7 @@ public sealed class AccountController(
             return IdentityProblem(result);
 
         await signIn.SignInAsync(user, isPersistent: false);
-        return Created("/api/users/me", user.ToUserDto());
+        return Created("/api/users/me", user.ToDto());
     }
 
     [HttpPost("login")]
@@ -40,7 +40,7 @@ public sealed class AccountController(
             : await signIn.PasswordSignInAsync(user, dto.Password, dto.RememberMe, false);
 
         if (result.Succeeded)
-            return Ok(user!.ToUserDto());
+            return Ok(user!.ToDto());
 
         return Problem(
             result.IsLockedOut ? "Account temporarily locked." : "Invalid email or password.",

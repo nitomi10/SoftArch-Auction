@@ -1,12 +1,13 @@
-namespace AuctionHouse.Business.Dtos;
+namespace AuctionHouse.Business.Entities;
 
-/// <summary>A server-sent event; <see cref="Type"/> is one of <see cref="AuctionEvents"/>, <see cref="Id"/> the SSE event id.</summary>
-public sealed record AuctionNotificationDto(
+/// <summary>A domain event published by the auction event stream; <see cref="Type"/> is one of
+/// <see cref="AuctionEvents"/> and <see cref="Id"/> is its monotonic sequence number.</summary>
+public sealed record AuctionNotification(
     long Id,
     string Type,
     long AuctionId);
 
-/// <summary>Server-sent event names the frontend listens to.</summary>
+/// <summary>The auction event names the event stream publishes.</summary>
 public static class AuctionEvents
 {
     public const string Created = "auction.created";
