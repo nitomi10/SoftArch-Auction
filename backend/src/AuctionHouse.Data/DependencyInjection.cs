@@ -1,16 +1,12 @@
-using Amazon.Extensions.NETCore.Setup;
-using Amazon.Runtime;
 using Amazon.S3;
 using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Repositories;
 using AuctionHouse.Business.Services;
 using AuctionHouse.Data.Repositories;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace AuctionHouse.Data;
 

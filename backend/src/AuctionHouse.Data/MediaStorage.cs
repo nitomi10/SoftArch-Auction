@@ -1,10 +1,7 @@
-using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using AuctionHouse.Business.Services;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
-using System.Buffers.Text;
 
 namespace AuctionHouse.Data;
 
