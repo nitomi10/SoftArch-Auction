@@ -113,7 +113,11 @@ public sealed class AuctionRepository : IAuctionRepository
         int take,
         CancellationToken cancellationToken) =>
         await _dbContext.Auctions
-            .Where(auction => !auction.Cancellation && !auction.EarlyCompletion && auction.EndDate <= now)
+            .Where(auction =>
+                !auction.Cancellation
+                && !auction.EarlyCompletion
+                && auction.SettledAt == null
+                && auction.EndDate <= now)
             .OrderBy(auction => auction.EndDate)
             .Select(auction => auction.AuctionId)
             .Take(take)

@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IMediaStorage, MediaStorage>();
         services.AddSingleton<IAuctionEventStream, AuctionEventStream>();
+        services.AddHostedService<AuctionClosingWorker>();
 
         services.AddDefaultAWSOptions(configuration.GetAWSOptions());
         services.AddAWSService<IAmazonS3>();

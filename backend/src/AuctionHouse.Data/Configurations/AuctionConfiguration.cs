@@ -20,6 +20,9 @@ public sealed class AuctionConfiguration : IEntityTypeConfiguration<Auction>
         builder.Property(auction => auction.MinIncrement).HasColumnName("min_increment").HasPrecision(18, 2);
         builder.Property(auction => auction.Cancellation).HasColumnName("cancellation");
         builder.Property(auction => auction.EarlyCompletion).HasColumnName("early_completion");
+        builder.Property(auction => auction.SettledAt)
+            .HasColumnName("settled_at")
+            .IsConcurrencyToken();
 
         builder.HasOne(auction => auction.Seller)
             .WithMany(user => user.Auctions)

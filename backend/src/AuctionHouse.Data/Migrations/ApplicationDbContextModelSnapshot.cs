@@ -153,6 +153,11 @@ namespace AuctionHouse.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("seller_user_id");
 
+                    b.Property<DateTime?>("SettledAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_date");

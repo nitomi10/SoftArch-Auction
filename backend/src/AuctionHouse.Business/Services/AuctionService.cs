@@ -6,10 +6,13 @@ namespace AuctionHouse.Business.Services;
 
 public sealed class AuctionService : IAuctionService
 {
+    private const int ExpiredAuctionBatchSize = 100;
+
     private readonly IAuctionRepository _auctionRepository;
     private readonly IUserRepository _userRepository;
-    private readonly TimeProvider _timeProvider;
     private readonly IAuctionEventStream _eventStream;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly TimeProvider _timeProvider;
 
     public AuctionService(
         IAuctionRepository auctionRepository,
@@ -23,8 +26,9 @@ public sealed class AuctionService : IAuctionService
     {
         _auctionRepository = auctionRepository;
         _userRepository = userRepository;
-        _timeProvider = timeProvider;
         _eventStream = eventStream;
+        _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider;
     }
 
     public Task<IReadOnlyList<Auction>> SearchAsync(AuctionQuery query, CancellationToken cancellationToken) =>
@@ -123,6 +127,64 @@ public sealed class AuctionService : IAuctionService
         CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task FinalizeExpiredAuctionsAsync(CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task FinalizeExpiredAuctionsAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var expiredAuctionIds = await _auctionRepository.GetExpiredOpenIdsAsync(
+            now,
+            ExpiredAuctionBatchSize,
+            cancellationToken);
+
+        foreach (var auctionId in expiredAuctionIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var finalized = false;
+            await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var auction = await _auctionRepository.GetByIdAsync(auctionId, ct);
+                if (auction is null
+                    || auction.SettledAt is not null
+                    || auction.Cancellation
+                    || auction.EarlyCompletion
+                    || auction.EndDate > now)
+                    return;
+
+                if (auction.Leader is { } leader)
+                {
+                    var reserved = AuctionFinancialRules.ReservedAmount(leader.Amount);
+                    var sellerDeleted = auction.SellerUserId is null;
+
+                    if (leader.BuyerUserId is { } buyerUserId
+                        && !await _userRepository.TryAdjustFundsAsync(
+                            buyerUserId,
+                            sellerDeleted ? reserved : 0,
+                            -reserved,
+                            ct))
+                    {
+                        if (await _userRepository.GetByIdAsync(buyerUserId, ct) is null)
+                            throw new InvalidOperationException(
+                                $"Winning bidder {buyerUserId} for auction {auctionId} was not found.");
+                        throw new InvalidOperationException(
+                            $"Winning bidder {buyerUserId} for auction {auctionId} has insufficient held funds.");
+                    }
+
+                    if (auction.SellerUserId is { } sellerUserId
+                        && !await _userRepository.TryAdjustFundsAsync(
+                            sellerUserId,
+                            leader.Amount,
+                            0,
+                            ct))
+                        throw new InvalidOperationException(
+                            $"Seller {sellerUserId} for auction {auctionId} could not be credited.");
+                }
+
+                auction.SettledAt = now;
+                finalized = true;
+            }, cancellationToken);
+
+            if (finalized)
+                _eventStream.Publish(AuctionEvents.Closed, auctionId);
+        }
+    }
 }

@@ -59,9 +59,6 @@ public sealed class MockState
 
     public long NextId() => ++_lastId;
 
-    /// <summary>The bid plus the 5% buyer fee, rounded up to whole HUF.</summary>
-    public static decimal Reserved(decimal amount) => amount + Math.Ceiling(amount * 0.05m);
-
     public Auction Find(long auctionId) =>
         Auctions.Find(auction => auction.AuctionId == auctionId) ?? throw new NotFoundException("Auction not found.");
 
@@ -80,9 +77,9 @@ public sealed class MockState
         {
             if (auction.Bids.MaxBy(bid => bid.Amount) is not { } leader)
                 continue;
-            var reserved = Reserved(leader.Amount);
+            var reserved = AuctionFinancialRules.ReservedAmount(leader.Amount);
             if (leader.BuyerUserId is { } buyerUserId)
-                Adjust(buyerUserId, auction.Cancellation ? reserved : 0, -reserved);
+                Adjust(buyerUserId, auction.Cancellation || auction.SellerUserId is null ? reserved : 0, -reserved);
             if (!auction.Cancellation && auction.SellerUserId is { } sellerUserId)
                 Adjust(sellerUserId, leader.Amount, 0);
         }
