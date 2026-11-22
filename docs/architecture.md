@@ -14,7 +14,7 @@ User
 
 Auction
 - auction_id (PK)
-- seller_user_id (FK)
+- seller_user_id (nullable FK, SET NULL when the seller is deleted)
 - title
 - description
 - start_date
@@ -39,17 +39,24 @@ AuctionTag
 
 Bid
 - bid_id (PK)
-- buyer_user_id (FK)
+- buyer_user_id (nullable FK, SET NULL when the buyer is deleted)
 - auction_id (FK)
 - amount
 - placed_at
 
 ExternalPayment
 - payment_id (PK)
-- user_id (FK)
+- user_id (nullable FK, SET NULL when the user is deleted)
 - type # DEPOSIT/WITHDRAWAL
 - amount
 - created_at
+
+Deleting a user physically removes the Identity account. Auction seller, bid buyer and external
+payment user references use `ON DELETE SET NULL`, preserving historical auction, bid and payment
+records without retaining the deleted user's identity. Before deletion, upcoming seller auctions
+are removed, active seller auctions are cancelled and their leader's hold is released; deletion is
+blocked while the user has any bid on an active auction. These changes and the account deletion run
+in one database transaction.
 
 ### Scenario1: userA places a bid on auctionX of userB for 1000 HUF (c: commission)
 
@@ -150,7 +157,8 @@ the message as `detail`; any other exception is left to ASP.NET Core (500):
 turn bugs into 404 or 409 responses.
 
 Implementation status: the mock services implement the whole API. The database-backed
-`AuctionService`, `BidService` and `UserService` are still stubs; their repositories are implemented.
+`AuctionService` and `BidService` remain stubs; `UserService` implements profile, deletion, balance
+and transaction operations, using the implemented repositories.
 ### API specification
 
 Base path: `/api`. In development the Vite dev server proxies `/api` to `http://localhost:8080`.
@@ -170,7 +178,7 @@ Transaction = { id: number, amount: number, time: string, description: string } 
 AuctionImage = { id: number, url: string }                              // AuctionImageDto
 Auction = {                                                             // AuctionDto
   id: number,
-  sellerId: number,
+  sellerId: number | null, // null after the seller deletes their account
   sellerName: string,
   title: string,
   description: string,

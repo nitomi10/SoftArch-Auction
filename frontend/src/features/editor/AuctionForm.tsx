@@ -23,11 +23,18 @@ import { IconSparkles } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import { isDemo } from "../../api/client";
 import { useRemoveImage, useSaveAuction, useSuggestDetails } from "../../api/mutations";
+import { useAiStatus } from "../../api/queries";
 import type { Auction } from "../../api/types";
 import { QueryError } from "../../components/QueryError";
 import { CATEGORIES } from "../../lib/filters";
 import { errorMessage } from "../../lib/format";
-import { AUCTION_DESCRIPTION_MAX, AUCTION_NAME_MAX, MONEY_MAX } from "../../lib/limits";
+import {
+  AI_PHOTOS_MAX,
+  AUCTION_DESCRIPTION_MAX,
+  AUCTION_NAME_MAX,
+  MONEY_MAX,
+} from "../../lib/limits";
+import { toCategorySpelling, uniqueTags } from "../../lib/tags";
 import {
   auctionSchema,
   toAuctionInput,
@@ -44,6 +51,7 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
   const [files, setFiles] = useState<File[]>([]);
   const save = useSaveAuction();
   const suggest = useSuggestDetails();
+  const aiStatus = useAiStatus();
   const removeImage = useRemoveImage(savedId);
 
   const form = useForm<AuctionFormValues>({
@@ -52,8 +60,10 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
   });
 
   const busy = save.isPending || suggest.isPending || removeImage.isPending;
-  const canSuggest =
-    files.length > 0 && (!form.values.title.trim() || !form.values.description.trim());
+  const aiAvailable = aiStatus.data?.available === true;
+  // Checked against false so the note doesn't flash while the status is still loading.
+  const aiOff = aiStatus.isError || aiStatus.data?.available === false;
+  const canSuggest = files.length > 0;
 
   const submit = form.onSubmit((values) => {
     save.mutate(
@@ -79,17 +89,18 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
   });
 
   const fillSuggestion = () =>
-    suggest.mutate(files, {
+    suggest.mutate(files.slice(0, AI_PHOTOS_MAX), {
       onSuccess: (suggestion) => {
-        const { title, description } = form.getValues();
+        const { title, description, tags } = form.getValues();
         form.setValues({
           title: title.trim() ? title : suggestion.title,
           description: description.trim() ? description : suggestion.description,
+          tags: uniqueTags([...tags, ...suggestion.tags.map(toCategorySpelling)]),
         });
         notifications.show({
           message: isDemo
             ? "Demo suggestion added. Review the text before publishing."
-            : "Suggestion added to the empty fields. Please review it.",
+            : "Suggestion added. Check the name, description and tags before you save.",
         });
       },
     });
@@ -120,7 +131,7 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
                   variant="light"
                   size="xs"
                   leftSection={<IconSparkles size={16} />}
-                  disabled={!canSuggest || busy}
+                  disabled={!aiAvailable || !canSuggest || busy}
                   loading={suggest.isPending}
                   onClick={fillSuggestion}
                 >
@@ -128,9 +139,14 @@ export function AuctionForm({ auction }: { auction?: Auction }) {
                 </Button>
               </Group>
               <Text size="sm" c="dimmed" mb="md">
-                Add a new photo to get a suggested name and description. Suggestions only fill empty
-                fields, so always check them.
+                Add a new photo to get a suggested name, description and tags. Suggestions only fill
+                empty fields and add tags, so always check them.
               </Text>
+              {aiOff && (
+                <Text size="sm" c="dimmed" mb="md">
+                  AI suggestions aren't available right now.
+                </Text>
+              )}
               {suggest.isError && <QueryError error={suggest.error} title="No suggestion" />}
               <Stack gap="md">
                 <TextInput

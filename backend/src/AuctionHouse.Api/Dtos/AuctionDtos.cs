@@ -4,7 +4,7 @@ namespace AuctionHouse.Api.Dtos;
 
 public sealed record AuctionImageDto(long Id, string Url);
 
-public sealed record ListingSuggestionDto(string Title, string Description);
+public sealed record ListingSuggestionDto(string Title, string Description, IReadOnlyList<string> Tags);
 
 /// <summary>Server-sent event payload; <see cref="Type"/> is the event name and <see cref="Id"/> its SSE id.</summary>
 public sealed record AuctionNotificationDto(
@@ -14,7 +14,7 @@ public sealed record AuctionNotificationDto(
 
 public sealed record AuctionDto(
     long Id,
-    long SellerId,
+    long? SellerId,
     string SellerName,
     string Title,
     string Description,

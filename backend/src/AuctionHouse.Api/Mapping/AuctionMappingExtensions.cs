@@ -19,7 +19,7 @@ public static class AuctionMappingExtensions
         new(
             auction.AuctionId,
             auction.SellerUserId,
-            auction.Seller.FullName,
+            auction.Seller?.FullName ?? "Deleted account",
             auction.Title,
             auction.Description,
             auction.StartingPrice,
@@ -40,7 +40,7 @@ public static class AuctionMappingExtensions
         new(bid.BidId, bid.Amount, bid.PlacedAt, bid.BuyerUserId == viewerUserId);
 
     public static ListingSuggestionDto ToDto(this ListingSuggestion suggestion) =>
-        new(suggestion.Title, suggestion.Description);
+        new(suggestion.Title, suggestion.Description, suggestion.Tags);
 
     public static AuctionNotificationDto ToDto(this AuctionNotification notification) =>
         new(notification.Id, notification.Type, notification.AuctionId);

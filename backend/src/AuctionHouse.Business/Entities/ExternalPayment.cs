@@ -4,7 +4,7 @@ public sealed class ExternalPayment
 {
     public long PaymentId { get; set; }
 
-    public long UserId { get; set; }
+    public long? UserId { get; set; }
 
     public ExternalPaymentType Type { get; set; }
 
@@ -12,7 +12,7 @@ public sealed class ExternalPayment
 
     public DateTime CreatedAt { get; set; }
 
-    public ApplicationUser User { get; set; } = null!;
+    public ApplicationUser? User { get; set; }
 }
 
 public enum ExternalPaymentType

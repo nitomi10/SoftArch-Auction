@@ -15,14 +15,17 @@ public static class DependencyInjection
             services.AddScoped<IAuctionService, MockAuctionService>();
             services.AddScoped<IBidService, MockBidService>();
             services.AddScoped<IUserService, MockUserService>();
-            services.AddSingleton<IAiDescriptionGenerator, MockAiDescriptionGenerator>();
         }
         else
         {
+            services.AddSingleton(TimeProvider.System);
             services.AddScoped<IAuctionService, AuctionService>();
             services.AddScoped<IBidService, BidService>();
             services.AddScoped<IUserService, UserService>();
         }
+
+        // The generator itself is chosen by AddAiGenerator in the Data layer; it may be missing.
+        services.AddScoped<ListingSuggestionService>();
 
         return services;
     }

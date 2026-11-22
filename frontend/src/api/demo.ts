@@ -605,6 +605,11 @@ export function createDemoApi(options: DemoOptions = {}): Api {
         state.lots = state.lots.filter(
           (lot) => lot.sellerId !== user.id || lot.status !== "upcoming",
         );
+        state.lots
+          .filter((lot) => lot.sellerId === user.id)
+          .forEach((lot) => {
+            lot.sellerId = null;
+          });
         state.users = state.users.filter((value) => value.id !== user.id);
         state.userId = null;
       });
@@ -787,7 +792,12 @@ export function createDemoApi(options: DemoOptions = {}): Api {
       return {
         title: subject.charAt(0).toUpperCase() + subject.slice(1),
         description: `Demo suggestion (not AI-generated): ${subject}. Add the item's condition, dimensions and collection details before publishing.`,
+        tags: [],
       };
+    },
+    async aiStatus() {
+      account(read());
+      return { available: true };
     },
     subscribe(_id, _filters, onChange, onError) {
       const listener = { change: onChange, error: onError };

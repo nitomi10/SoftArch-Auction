@@ -33,6 +33,8 @@ public interface IAuctionService
 
     Task CloseEarlyAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken);
 
+    Task PrepareForUserDeletionAsync(long userId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Auction>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Auction>> GetByBidderAsync(long bidderUserId, CancellationToken cancellationToken);

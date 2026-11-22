@@ -141,6 +141,7 @@ export function createLiveApi(base = "/api"): Api {
       files.forEach((file) => body.append("files", file));
       return request("/auctions/ai-suggestions", "POST", body);
     },
+    aiStatus: () => request("/ai/status"),
     subscribe(id, filters, onChange, onError) {
       let events: EventSource;
       try {
