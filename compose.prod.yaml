@@ -35,6 +35,8 @@ services:
     - AWS_ACCESS_KEY_ID=${GARAGE_DEFAULT_ACCESS_KEY}
     - AWS_SECRET_ACCESS_KEY=${GARAGE_DEFAULT_SECRET_KEY}
     - Storage__BucketName=auctionhouse
+    # Optional: without a key, AI uses the mock (mock mode) or is off
+    - Ai__ApiKey=${AI_API_KEY:-}
     networks:
     - api
     - database

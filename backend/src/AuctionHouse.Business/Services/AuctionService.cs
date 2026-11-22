@@ -1,6 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using AuctionHouse.Business.Entities;
 using AuctionHouse.Business.Exceptions;
 using AuctionHouse.Business.Repositories;
+using AuctionHouse.Business.Rules;
+using Microsoft.Extensions.Logging;
 
 namespace AuctionHouse.Business.Services;
 
@@ -10,9 +13,12 @@ public sealed class AuctionService : IAuctionService
 
     private readonly IAuctionRepository _auctionRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ITagRepository _tagRepository;
+    private readonly IMediaStorage _mediaStorage;
     private readonly IAuctionEventStream _eventStream;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<AuctionService> _logger;
 
     public AuctionService(
         IAuctionRepository auctionRepository,
@@ -22,38 +28,98 @@ public sealed class AuctionService : IAuctionService
         IMediaStorage mediaStorage,
         IAuctionEventStream eventStream,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ILogger<AuctionService> logger)
     {
         _auctionRepository = auctionRepository;
         _userRepository = userRepository;
+        _tagRepository = tagRepository;
+        _mediaStorage = mediaStorage;
         _eventStream = eventStream;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
+        _logger = logger;
     }
 
-    public Task<IReadOnlyList<Auction>> SearchAsync(AuctionQuery query, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public Task<IReadOnlyList<Auction>> SearchAsync(AuctionQuery query, CancellationToken cancellationToken)
+    {
+        var cleanQuery = query with { Tags = ListingRules.CleanTags(query.Tags) };
+        if (HasNullCharacter(cleanQuery.Text) || cleanQuery.Tags.Any(HasNullCharacter))
+            throw new ValidationException("The search contains an invalid character.");
+
+        return _auctionRepository.SearchAsync(cleanQuery, _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+    }
 
     public Task<Auction?> GetByIdAsync(long auctionId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        _auctionRepository.GetByIdAsync(auctionId, cancellationToken);
 
-    public Task<Auction> CreateAsync(
+    public async Task<Auction> CreateAsync(
         long sellerUserId,
         Auction draft,
         IReadOnlyList<string> tags,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        Validate(draft, tags, _timeProvider.GetUtcNow().UtcDateTime);
+        var seller = await _userRepository.GetByIdAsync(sellerUserId, cancellationToken)
+            ?? throw new NotFoundException("User not found.");
 
-    public Task<Auction> UpdateAsync(
+        draft.SellerUserId = sellerUserId;
+        draft.Seller = seller;
+
+        // Tags are written immediately, so they share the auction's transaction.
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await ReplaceTagsAsync(draft, tags, ct);
+            _auctionRepository.Add(draft);
+        }, cancellationToken);
+
+        _eventStream.Publish(AuctionEvents.Created, draft.AuctionId);
+        return draft;
+    }
+
+    public async Task<Auction> UpdateAsync(
         long sellerUserId,
         long auctionId,
         Auction draft,
         IReadOnlyList<string> tags,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        Auction auction = null!;
 
-    public Task DeleteAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        // Loaded after the lock so a waiting edit can't save over newer values.
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await _auctionRepository.LockAsync(auctionId, ct);
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            auction = await GetEditableAsync(sellerUserId, auctionId, now, ct);
+            if (auction.Bids.Count > 0)
+                throw new ConflictException("Auctions can only be changed before they start.");
+
+            Validate(draft, tags, now);
+            CopyEditableFields(draft, auction);
+            await ReplaceTagsAsync(auction, tags, ct);
+        }, cancellationToken);
+
+        _eventStream.Publish(AuctionEvents.Updated, auctionId);
+        return auction;
+    }
+
+    public async Task DeleteAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var auction = await GetEditableAsync(sellerUserId, auctionId, now, cancellationToken);
+        if (auction.Bids.Count > 0)
+            throw new ConflictException("Auctions with bids cannot be deleted.");
+
+        var blobIds = auction.Media.Select(media => media.BlobId).ToList();
+        _auctionRepository.Delete(auction);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Blobs can't be rolled back, so they go only after the database delete succeeds.
+        await DeleteBlobsAsync(auctionId, blobIds);
+
+        _eventStream.Publish(AuctionEvents.Deleted, auctionId);
+    }
 
     public Task TerminateAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
@@ -61,11 +127,11 @@ public sealed class AuctionService : IAuctionService
     public Task CloseEarlyAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
-    public Task<IReadOnlyList<Auction>> GetBySellerAsync(        long sellerUserId,         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public Task<IReadOnlyList<Auction>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken) =>
+        _auctionRepository.GetBySellerAsync(sellerUserId, cancellationToken);
 
-    public Task<IReadOnlyList<Auction>> GetByBidderAsync(        long bidderUserId,         CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public Task<IReadOnlyList<Auction>> GetByBidderAsync(long bidderUserId, CancellationToken cancellationToken) =>
+        _auctionRepository.GetByBidderAsync(bidderUserId, cancellationToken);
 
     public async Task PrepareForUserDeletionAsync(long userId, CancellationToken cancellationToken)
     {
@@ -187,4 +253,89 @@ public sealed class AuctionService : IAuctionService
                 _eventStream.Publish(AuctionEvents.Closed, auctionId);
         }
     }
+
+    private async Task<Auction> GetEditableAsync(
+        long sellerUserId,
+        long auctionId,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var auction = await _auctionRepository.GetByIdAsync(auctionId, cancellationToken)
+            ?? throw new NotFoundException("Auction not found.");
+        if (auction.SellerUserId != sellerUserId)
+            throw new UnauthorizedAccessException("Only the seller can change this auction.");
+        if (auction.GetStatus(now) != AuctionStatus.Upcoming)
+            throw new ConflictException("Auctions can only be changed before they start.");
+        return auction;
+    }
+
+    // The auction is already gone, so a failed or cancelled cleanup must not fail the request.
+    private async Task DeleteBlobsAsync(long auctionId, IReadOnlyList<string> blobIds)
+    {
+        foreach (var blobId in blobIds)
+        {
+            try
+            {
+                await _mediaStorage.DeleteAsync(blobId, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Could not delete blob {BlobId} of auction {AuctionId}.", blobId, auctionId);
+            }
+        }
+    }
+
+    private static void CopyEditableFields(Auction draft, Auction auction)
+    {
+        auction.Title = draft.Title;
+        auction.Description = draft.Description;
+        auction.StartingPrice = draft.StartingPrice;
+        auction.MinIncrement = draft.MinIncrement;
+        auction.StartDate = draft.StartDate;
+        auction.EndDate = draft.EndDate;
+    }
+
+    private async Task ReplaceTagsAsync(Auction auction, IReadOnlyList<string> tags, CancellationToken cancellationToken)
+    {
+        var savedTags = await _tagRepository.GetOrCreateAsync(ListingRules.CleanTags(tags), cancellationToken);
+        var savedTagIds = savedTags.Select(tag => tag.TagId).ToHashSet();
+
+        foreach (var link in auction.AuctionTags.Where(link => !savedTagIds.Contains(link.TagId)).ToList())
+            auction.AuctionTags.Remove(link);
+
+        var linkedTagIds = auction.AuctionTags.Select(link => link.TagId).ToHashSet();
+        foreach (var tag in savedTags.Where(tag => !linkedTagIds.Contains(tag.TagId)))
+            auction.AuctionTags.Add(new AuctionTag { Tag = tag });
+    }
+
+    private static void Validate(Auction draft, IReadOnlyList<string> tags, DateTime now)
+    {
+        if (!IsValidText(draft.Title, ListingRules.MaxTitleLength))
+            throw new ValidationException($"The title must be 1 to {ListingRules.MaxTitleLength} characters.");
+        if (!IsValidText(draft.Description, ListingRules.MaxDescriptionLength))
+            throw new ValidationException($"The description must be 1 to {ListingRules.MaxDescriptionLength} characters.");
+        if (!IsValidAmount(draft.StartingPrice) || !IsValidAmount(draft.MinIncrement))
+            throw new ValidationException($"Prices must be whole HUF amounts from 1 to {ListingRules.MaxAmount:N0}.");
+        if (draft.StartDate.Kind != DateTimeKind.Utc || draft.EndDate.Kind != DateTimeKind.Utc)
+            throw new ValidationException("Start and end times must be in UTC.");
+        if (draft.StartDate <= now || draft.EndDate <= draft.StartDate)
+            throw new ValidationException("Choose a future start time and an end time after it.");
+        if (!ListingRules.CleanTags(tags).All(IsValidStoredTag))
+            throw new ValidationException(
+                $"Tags can use letters, digits, spaces and hyphens, up to {ListingRules.MaxTagLength} characters.");
+    }
+
+    // Inner spaces collapse when normalized, so a valid tag can still be too long to store.
+    private static bool IsValidStoredTag(string tag) =>
+        tag.Length <= ListingRules.MaxStoredTagLength && ListingRules.IsValidTag(ListingRules.NormalizeTag(tag));
+
+    private static bool IsValidText(string text, int maxLength) =>
+        !string.IsNullOrWhiteSpace(text) && text.Length <= maxLength && !HasNullCharacter(text);
+
+    // PostgreSQL text can't contain NUL, so it would otherwise fail as a 500.
+    private static bool HasNullCharacter(string? text) =>
+        text is not null && text.Contains('\0');
+
+    private static bool IsValidAmount(decimal amount) =>
+        amount is >= 1 and <= ListingRules.MaxAmount && amount == decimal.Truncate(amount);
 }

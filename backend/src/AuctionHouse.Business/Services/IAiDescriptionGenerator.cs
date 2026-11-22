@@ -4,5 +4,8 @@ namespace AuctionHouse.Business.Services;
 
 public interface IAiDescriptionGenerator
 {
-    Task<ListingSuggestion> SuggestAsync(Stream image, CancellationToken cancellationToken);
+    Task<ListingSuggestion> SuggestAsync(
+        IReadOnlyList<Stream> images,
+        IReadOnlyList<string> presetTags,
+        CancellationToken cancellationToken);
 }

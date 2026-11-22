@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import { z } from "zod";
 import type { Auction, AuctionInput } from "../../api/types";
 import { AUCTION_DESCRIPTION_MAX, AUCTION_NAME_MAX, MONEY_MAX } from "../../lib/limits";
+import { TAG_MAX_LENGTH, isValidTag, normalizeTag, uniqueTags } from "../../lib/tags";
 
 const PICKER_DATE = "YYYY-MM-DD HH:mm:ss";
 
@@ -24,7 +25,13 @@ export const auctionSchema = z
       .trim()
       .min(1, "Add a description.")
       .max(AUCTION_DESCRIPTION_MAX, `Use at most ${AUCTION_DESCRIPTION_MAX} characters.`),
-    tags: z.array(z.string()),
+    // Checked on the whole list so the error shows on the tag field; empty entries are dropped later.
+    tags: z
+      .array(z.string())
+      .refine(
+        (tags) => tags.every((tag) => !tag.trim() || isValidTag(normalizeTag(tag))),
+        `Tags can use letters, digits, spaces and hyphens, up to ${TAG_MAX_LENGTH} characters.`,
+      ),
     startingPrice: money("starting price"),
     bidIncrement: money("bid increment"),
     startsAt: z
@@ -76,7 +83,7 @@ export function toFormValues(auction?: Auction, now = dayjs()): AuctionFormValue
 export function toAuctionInput(values: z.output<typeof auctionSchema>): AuctionInput {
   return {
     ...values,
-    tags: [...new Set(values.tags.map((tag) => tag.trim()).filter(Boolean))],
+    tags: uniqueTags(values.tags),
     startsAt: dayjs(values.startsAt).toISOString(),
     endsAt: dayjs(values.endsAt).toISOString(),
   };

@@ -1,7 +1,9 @@
 using Amazon.S3;
 using AuctionHouse.Business.Entities;
+using AuctionHouse.Business.Mocks;
 using AuctionHouse.Business.Repositories;
 using AuctionHouse.Business.Services;
+using AuctionHouse.Data.Ai;
 using AuctionHouse.Data.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +58,30 @@ public static class DependencyInjection
 
         services.AddDefaultAWSOptions(configuration.GetAWSOptions());
         services.AddAWSService<IAmazonS3>();
+
+        return services;
+    }
+
+    // A key wins even in mock mode, so the real AI works without a database.
+    public static IServiceCollection AddAiGenerator(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool useMocks)
+    {
+        var options = configuration.GetSection("Ai").Get<AiOptions>() ?? new AiOptions();
+
+        if (!string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            if (string.IsNullOrWhiteSpace(options.BaseUrl) || string.IsNullOrWhiteSpace(options.Model) || options.TimeoutSeconds <= 0)
+                throw new InvalidOperationException("Set Ai:BaseUrl, Ai:Model and Ai:TimeoutSeconds in appsettings.json.");
+
+            services.AddSingleton(options);
+            services.AddSingleton<IAiDescriptionGenerator, OpenRouterDescriptionGenerator>();
+        }
+        else if (useMocks)
+        {
+            services.AddSingleton<IAiDescriptionGenerator, MockAiDescriptionGenerator>();
+        }
 
         return services;
     }

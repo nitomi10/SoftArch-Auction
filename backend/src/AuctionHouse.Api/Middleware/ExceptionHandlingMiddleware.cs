@@ -31,6 +31,7 @@ public sealed class ExceptionHandlingMiddleware
         ValidationException => StatusCodes.Status422UnprocessableEntity,
         ConflictException => StatusCodes.Status409Conflict,
         UnauthorizedAccessException => StatusCodes.Status403Forbidden,
+        AiUnavailableException => StatusCodes.Status503ServiceUnavailable,
         _ => null,
     };
 }

@@ -1,5 +1,741 @@
+using System.ComponentModel.DataAnnotations;
+using AuctionHouse.Business.Entities;
+using AuctionHouse.Business.Exceptions;
+using AuctionHouse.Business.Repositories;
+using AuctionHouse.Business.Rules;
+using AuctionHouse.Business.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
 namespace AuctionHouse.Unit.Tests.Services;
 
 public sealed class AuctionServiceTests
 {
+    private const long SellerId = 7;
+    private const long NewAuctionId = 100;
+    private const long AuctionId = 42;
+    private const long OtherUserId = 8;
+    private static readonly DateTimeOffset FixedTime = new(2025, 2, 3, 4, 5, 6, TimeSpan.Zero);
+    private static readonly DateTime Now = FixedTime.UtcDateTime;
+
+    public static TheoryData<string, Action<Auction>> InvalidDrafts => new()
+    {
+        { "empty title", draft => draft.Title = "" },
+        { "blank title", draft => draft.Title = "   " },
+        { "long title", draft => draft.Title = new string('a', ListingRules.MaxTitleLength + 1) },
+        { "null character in title", draft => draft.Title = "oak\0table" },
+        { "null character in description", draft => draft.Description = "oak\0table" },
+        { "empty description", draft => draft.Description = "" },
+        { "blank description", draft => draft.Description = "   " },
+        { "long description", draft => draft.Description = new string('a', ListingRules.MaxDescriptionLength + 1) },
+        { "zero price", draft => draft.StartingPrice = 0 },
+        { "fractional price", draft => draft.StartingPrice = 10.5m },
+        { "price above max", draft => draft.StartingPrice = ListingRules.MaxAmount + 1 },
+        { "zero increment", draft => draft.MinIncrement = 0 },
+        { "fractional increment", draft => draft.MinIncrement = 1.5m },
+        { "increment above max", draft => draft.MinIncrement = ListingRules.MaxAmount + 1 },
+        { "start in the past", draft => draft.StartDate = Now.AddMinutes(-1) },
+        { "start equals now", draft => draft.StartDate = Now },
+        { "end equals start", draft => draft.EndDate = draft.StartDate },
+        { "end before start", draft => draft.EndDate = draft.StartDate.AddMinutes(-1) },
+        { "start without time zone", draft => draft.StartDate = DateTime.SpecifyKind(draft.StartDate, DateTimeKind.Unspecified) },
+        { "end in local time", draft => draft.EndDate = DateTime.SpecifyKind(draft.EndDate, DateTimeKind.Local) },
+    };
+
+    [Fact]
+    public async Task CreateAsync_WithValidDraft_SetsSellerAndAddsAuction()
+    {
+        var fixture = new Fixture();
+        var seller = fixture.AddSeller();
+        var draft = CreateDraft();
+
+        var result = await fixture.Service.CreateAsync(SellerId, draft, [], CancellationToken.None);
+
+        Assert.Same(draft, result);
+        Assert.Equal(SellerId, result.SellerUserId);
+        Assert.Same(seller, result.Seller);
+        fixture.AuctionRepository.Received(1).Add(draft);
+    }
+
+    [Fact]
+    public async Task CreateAsync_AtTheLimits_IsAccepted()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        var draft = CreateDraft();
+        draft.Title = new string('a', ListingRules.MaxTitleLength);
+        draft.Description = new string('a', ListingRules.MaxDescriptionLength);
+        draft.StartingPrice = ListingRules.MaxAmount;
+        draft.MinIncrement = 1;
+        draft.StartDate = Now.AddTicks(1);
+        draft.EndDate = draft.StartDate.AddTicks(1);
+
+        await fixture.Service.CreateAsync(SellerId, draft, [], CancellationToken.None);
+
+        fixture.AuctionRepository.Received(1).Add(draft);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenSellerDoesNotExist_ThrowsNotFound()
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            fixture.Service.CreateAsync(SellerId, CreateDraft(), ["Books"], CancellationToken.None));
+
+        await fixture.AssertNothingSaved();
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidDrafts))]
+    public async Task CreateAsync_WithInvalidDraft_ThrowsValidation(string rule, Action<Auction> breakDraft)
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        var draft = CreateDraft();
+        breakDraft(draft);
+
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.Service.CreateAsync(SellerId, draft, [], CancellationToken.None));
+
+        Assert.True(exception is ValidationException, $"Expected a validation error for: {rule}");
+        await fixture.AssertNothingSaved();
+    }
+
+    [Theory]
+    [InlineData("bad!tag")]
+    [InlineData("under_score")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public async Task CreateAsync_WithInvalidTag_ThrowsValidation(string tag)
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            fixture.Service.CreateAsync(SellerId, CreateDraft(), ["Books", tag], CancellationToken.None));
+
+        await fixture.AssertNothingSaved();
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenTagSpellingIsTooLongToStore_ThrowsValidation()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        var tag = "a" + new string(' ', ListingRules.MaxStoredTagLength) + "b";
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            fixture.Service.CreateAsync(SellerId, CreateDraft(), [tag], CancellationToken.None));
+
+        await fixture.AssertNothingSaved();
+    }
+
+    [Fact]
+    public async Task CreateAsync_CleansTagsBeforeSaving()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        IReadOnlyCollection<string>? savedNames = null;
+        fixture.TagRepository
+            .GetOrCreateAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        await fixture.Service.CreateAsync(
+            SellerId,
+            CreateDraft(),
+            ["  Art & objects ", "art and objects", "   ", "Books", "BOOKS"],
+            CancellationToken.None);
+
+        Assert.Equal(["Art & objects", "Books"], savedNames);
+    }
+
+    [Fact]
+    public async Task CreateAsync_LinksReusedAndNewTags()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        var reused = new Tag { TagId = 1, Name = "Art & objects", NormalizedName = "art and objects" };
+        var created = new Tag { TagId = 2, Name = "Lamps", NormalizedName = "lamps" };
+        fixture.TagRepository
+            .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([reused, created]);
+
+        var result = await fixture.Service.CreateAsync(
+            SellerId, CreateDraft(), ["art and objects", "Lamps"], CancellationToken.None);
+
+        Assert.Equal([reused, created], result.AuctionTags.Select(link => link.Tag));
+    }
+
+    [Fact]
+    public async Task CreateAsync_PublishesCreatedEventWithSavedId()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+
+        await fixture.Service.CreateAsync(SellerId, CreateDraft(), [], CancellationToken.None);
+
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Created, NewAuctionId);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenSaveFails_DoesNotPublish()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        fixture.UnitOfWork
+            .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("Save failed."));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Service.CreateAsync(SellerId, CreateDraft(), [], CancellationToken.None));
+
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenAuctionDoesNotExist_ThrowsNotFound()
+    {
+        var fixture = new Fixture();
+        var invalidDraft = CreateDraft();
+        invalidDraft.Title = "";
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            fixture.Service.UpdateAsync(SellerId, AuctionId, invalidDraft, [], CancellationToken.None));
+
+        await fixture.AssertNothingChanged();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenNotSeller_ThrowsForbiddenBeforeStatusAndValidation()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateStartedAuction());
+        var invalidDraft = CreateDraft();
+        invalidDraft.Title = "";
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            fixture.Service.UpdateAsync(OtherUserId, AuctionId, invalidDraft, [], CancellationToken.None));
+
+        await fixture.AssertNothingChanged();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenNotUpcoming_ThrowsConflictBeforeValidation()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateStartedAuction());
+        var invalidDraft = CreateDraft();
+        invalidDraft.Title = "";
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            fixture.Service.UpdateAsync(SellerId, AuctionId, invalidDraft, [], CancellationToken.None));
+
+        await fixture.AssertNothingChanged();
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidDrafts))]
+    public async Task UpdateAsync_WithInvalidDraft_ThrowsValidation(string rule, Action<Auction> breakDraft)
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        var draft = CreateDraft();
+        breakDraft(draft);
+
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.Service.UpdateAsync(SellerId, AuctionId, draft, [], CancellationToken.None));
+
+        Assert.True(exception is ValidationException, $"Expected a validation error for: {rule}");
+        Assert.Equal("Oak table", auction.Title);
+        await fixture.AssertNothingChanged();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_CopiesEditableFields()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        var draft = new Auction
+        {
+            Title = "Walnut desk",
+            Description = "A walnut desk.",
+            StartDate = Now.AddHours(3),
+            EndDate = Now.AddHours(4),
+            StartingPrice = 250,
+            MinIncrement = 25,
+        };
+
+        var result = await fixture.Service.UpdateAsync(SellerId, AuctionId, draft, [], CancellationToken.None);
+
+        Assert.Same(auction, result);
+        Assert.Equal("Walnut desk", result.Title);
+        Assert.Equal("A walnut desk.", result.Description);
+        Assert.Equal(Now.AddHours(3), result.StartDate);
+        Assert.Equal(Now.AddHours(4), result.EndDate);
+        Assert.Equal(250, result.StartingPrice);
+        Assert.Equal(25, result.MinIncrement);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_DraftCannotChangeIdSellerOrFlags()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        var draft = CreateDraft();
+        draft.AuctionId = 999;
+        draft.SellerUserId = OtherUserId;
+        draft.Seller = new ApplicationUser { Id = OtherUserId };
+        draft.Cancellation = true;
+        draft.EarlyCompletion = true;
+        draft.SettledAt = Now;
+
+        await fixture.Service.UpdateAsync(SellerId, AuctionId, draft, [], CancellationToken.None);
+
+        Assert.Equal(AuctionId, auction.AuctionId);
+        Assert.Equal(SellerId, auction.SellerUserId);
+        Assert.Null(auction.Seller);
+        Assert.False(auction.Cancellation);
+        Assert.False(auction.EarlyCompletion);
+        Assert.Null(auction.SettledAt);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_KeepsRemovesAndAddsTags()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        var kept = new Tag { TagId = 1, Name = "Books", NormalizedName = "books" };
+        var removed = new Tag { TagId = 2, Name = "Lamps", NormalizedName = "lamps" };
+        var added = new Tag { TagId = 3, Name = "Outdoors", NormalizedName = "outdoors" };
+        var keptLink = new AuctionTag { AuctionId = AuctionId, TagId = kept.TagId, Tag = kept };
+        auction.AuctionTags.Add(keptLink);
+        auction.AuctionTags.Add(new AuctionTag { AuctionId = AuctionId, TagId = removed.TagId, Tag = removed });
+        fixture.TagRepository
+            .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([kept, added]);
+
+        await fixture.Service.UpdateAsync(
+            SellerId, AuctionId, CreateDraft(), ["Books", "Outdoors"], CancellationToken.None);
+
+        Assert.Equal(2, auction.AuctionTags.Count);
+        Assert.Contains(keptLink, auction.AuctionTags);
+        Assert.Contains(auction.AuctionTags, link => link.Tag == added);
+        Assert.DoesNotContain(auction.AuctionTags, link => link.Tag == removed);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_LocksBeforeLoadingAndChangingTags()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+
+        await fixture.Service.UpdateAsync(SellerId, AuctionId, CreateDraft(), ["Books"], CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.AuctionRepository.LockAsync(AuctionId, Arg.Any<CancellationToken>());
+            fixture.AuctionRepository.GetByIdAsync(AuctionId, Arg.Any<CancellationToken>());
+            fixture.TagRepository.GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenAuctionHasBid_ThrowsConflict()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        auction.Bids.Add(new Bid { AuctionId = AuctionId, Amount = 100 });
+        var draft = CreateDraft();
+        draft.Title = "Changed title";
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            fixture.Service.UpdateAsync(SellerId, AuctionId, draft, ["Books"], CancellationToken.None));
+
+        Assert.Equal("Oak table", auction.Title);
+        await fixture.TagRepository.DidNotReceive()
+            .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PublishesUpdatedEvent()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+
+        await fixture.Service.UpdateAsync(SellerId, AuctionId, CreateDraft(), [], CancellationToken.None);
+
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Updated, AuctionId);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenSaveFails_DoesNotPublish()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        fixture.UnitOfWork
+            .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("Save failed."));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Service.UpdateAsync(SellerId, AuctionId, CreateDraft(), [], CancellationToken.None));
+
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenAuctionDoesNotExist_ThrowsNotFound()
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            fixture.Service.DeleteAsync(SellerId, AuctionId, CancellationToken.None));
+
+        await fixture.AssertNothingDeleted();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenNotSeller_ThrowsForbiddenBeforeStatus()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateStartedAuction());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            fixture.Service.DeleteAsync(OtherUserId, AuctionId, CancellationToken.None));
+
+        await fixture.AssertNothingDeleted();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenNotUpcoming_ThrowsConflict()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateStartedAuction());
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            fixture.Service.DeleteAsync(SellerId, AuctionId, CancellationToken.None));
+
+        await fixture.AssertNothingDeleted();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenAuctionHasBids_ThrowsConflict()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        auction.Bids.Add(new Bid { AuctionId = AuctionId, Amount = 100 });
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            fixture.Service.DeleteAsync(SellerId, AuctionId, CancellationToken.None));
+
+        await fixture.AssertNothingDeleted();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_DeletesBlobsAfterSaveThenPublishes()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        auction.Media.Add(new Media { BlobId = "blob-1" });
+        auction.Media.Add(new Media { BlobId = "blob-2" });
+
+        await fixture.Service.DeleteAsync(SellerId, AuctionId, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.AuctionRepository.Delete(auction);
+            fixture.UnitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            fixture.MediaStorage.DeleteAsync("blob-1", Arg.Any<CancellationToken>());
+            fixture.MediaStorage.DeleteAsync("blob-2", Arg.Any<CancellationToken>());
+            fixture.EventStream.Publish(AuctionEvents.Deleted, AuctionId);
+        });
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenBlobDeleteFails_TriesTheRestAndPublishes()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        auction.Media.Add(new Media { BlobId = "blob-1" });
+        auction.Media.Add(new Media { BlobId = "blob-2" });
+        fixture.MediaStorage
+            .DeleteAsync("blob-1", Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("Storage failed."));
+
+        await fixture.Service.DeleteAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.MediaStorage.Received(1).DeleteAsync("blob-2", Arg.Any<CancellationToken>());
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Deleted, AuctionId);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenSaveFails_KeepsBlobsAndDoesNotPublish()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        auction.Media.Add(new Media { BlobId = "blob-1" });
+        fixture.UnitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("Save failed."));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Service.DeleteAsync(SellerId, AuctionId, CancellationToken.None));
+
+        await fixture.MediaStorage.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    [Fact]
+    public async Task SearchAsync_CleansTagsAndKeepsOtherFilters()
+    {
+        var fixture = new Fixture();
+        AuctionQuery? passedQuery = null;
+        fixture.AuctionRepository
+            .SearchAsync(Arg.Do<AuctionQuery>(query => passedQuery = query), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+        var query = new AuctionQuery
+        {
+            Text = "oak",
+            MinPrice = 5,
+            MaxPrice = 50,
+            Status = AuctionStatus.Active,
+            TagMode = TagMatchMode.All,
+            Sort = AuctionSort.PriceDesc,
+            Tags = ["  Art & objects ", "art and objects", "   ", "Books", "BOOKS"],
+        };
+
+        await fixture.Service.SearchAsync(query, CancellationToken.None);
+
+        Assert.Equal(query with { Tags = passedQuery!.Tags }, passedQuery);
+        Assert.Equal(["Art & objects", "Books"], passedQuery.Tags);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WithNullCharacterInText_ThrowsValidation()
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            fixture.Service.SearchAsync(new AuctionQuery { Text = "oak\0" }, CancellationToken.None));
+
+        await fixture.AuctionRepository.DidNotReceive()
+            .SearchAsync(Arg.Any<AuctionQuery>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SearchAsync_WithNullCharacterInTag_ThrowsValidation()
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            fixture.Service.SearchAsync(new AuctionQuery { Tags = ["bo\0oks"] }, CancellationToken.None));
+
+        await fixture.AuctionRepository.DidNotReceive()
+            .SearchAsync(Arg.Any<AuctionQuery>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SearchAsync_SkipsNullTags()
+    {
+        var fixture = new Fixture();
+        AuctionQuery? passedQuery = null;
+        fixture.AuctionRepository
+            .SearchAsync(Arg.Do<AuctionQuery>(query => passedQuery = query), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        await fixture.Service.SearchAsync(new AuctionQuery { Tags = [null!, "Books"] }, CancellationToken.None);
+
+        Assert.Equal(["Books"], passedQuery!.Tags);
+    }
+
+    [Fact]
+    public async Task CreateAsync_SkipsNullTags()
+    {
+        var fixture = new Fixture();
+        fixture.AddSeller();
+        IReadOnlyCollection<string>? savedNames = null;
+        fixture.TagRepository
+            .GetOrCreateAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        await fixture.Service.CreateAsync(SellerId, CreateDraft(), [null!, "Books"], CancellationToken.None);
+
+        Assert.Equal(["Books"], savedNames);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SkipsNullTags()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        IReadOnlyCollection<string>? savedNames = null;
+        fixture.TagRepository
+            .GetOrCreateAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        await fixture.Service.UpdateAsync(SellerId, AuctionId, CreateDraft(), [null!, "Books"], CancellationToken.None);
+
+        Assert.Equal(["Books"], savedNames);
+    }
+
+    [Fact]
+    public async Task SearchAsync_PassesCurrentTimeAndReturnsResults()
+    {
+        var fixture = new Fixture();
+        var auction = CreateUpcomingAuction();
+        fixture.AuctionRepository
+            .SearchAsync(Arg.Any<AuctionQuery>(), Now, Arg.Any<CancellationToken>())
+            .Returns([auction]);
+
+        var result = await fixture.Service.SearchAsync(new AuctionQuery(), CancellationToken.None);
+
+        Assert.Same(auction, Assert.Single(result));
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_ReturnsAuction()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+
+        var result = await fixture.Service.GetByIdAsync(AuctionId, CancellationToken.None);
+
+        Assert.Same(auction, result);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_WhenMissing_ReturnsNull()
+    {
+        var fixture = new Fixture();
+
+        var result = await fixture.Service.GetByIdAsync(AuctionId, CancellationToken.None);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetBySellerAsync_ReturnsSellerAuctions()
+    {
+        var fixture = new Fixture();
+        var auction = CreateUpcomingAuction();
+        fixture.AuctionRepository.GetBySellerAsync(SellerId, Arg.Any<CancellationToken>()).Returns([auction]);
+
+        var result = await fixture.Service.GetBySellerAsync(SellerId, CancellationToken.None);
+
+        Assert.Same(auction, Assert.Single(result));
+    }
+
+    [Fact]
+    public async Task GetByBidderAsync_ReturnsBidderAuctions()
+    {
+        var fixture = new Fixture();
+        var auction = CreateStartedAuction();
+        fixture.AuctionRepository.GetByBidderAsync(OtherUserId, Arg.Any<CancellationToken>()).Returns([auction]);
+
+        var result = await fixture.Service.GetByBidderAsync(OtherUserId, CancellationToken.None);
+
+        Assert.Same(auction, Assert.Single(result));
+    }
+
+    private static Auction CreateDraft() => new()
+    {
+        Title = "Oak table",
+        Description = "A solid oak table.",
+        StartDate = Now.AddHours(1),
+        EndDate = Now.AddHours(2),
+        StartingPrice = 100,
+        MinIncrement = 10,
+    };
+
+    private static Auction CreateUpcomingAuction()
+    {
+        var auction = CreateDraft();
+        auction.AuctionId = AuctionId;
+        auction.SellerUserId = SellerId;
+        return auction;
+    }
+
+    private static Auction CreateStartedAuction()
+    {
+        var auction = CreateUpcomingAuction();
+        auction.StartDate = Now.AddHours(-1);
+        return auction;
+    }
+
+    private sealed class Fixture
+    {
+        public IAuctionRepository AuctionRepository { get; } = Substitute.For<IAuctionRepository>();
+        public IUserRepository UserRepository { get; } = Substitute.For<IUserRepository>();
+        public ITagRepository TagRepository { get; } = Substitute.For<ITagRepository>();
+        public IMediaStorage MediaStorage { get; } = Substitute.For<IMediaStorage>();
+        public IAuctionEventStream EventStream { get; } = Substitute.For<IAuctionEventStream>();
+        public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
+        public AuctionService Service { get; }
+
+        public Fixture()
+        {
+            var timeProvider = Substitute.For<TimeProvider>();
+            timeProvider.GetUtcNow().Returns(FixedTime);
+
+            TagRepository
+                .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+                .Returns([]);
+            UnitOfWork
+                .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+                .Returns(call => call.Arg<Func<CancellationToken, Task>>()(call.Arg<CancellationToken>()));
+            AuctionRepository
+                .When(repository => repository.Add(Arg.Any<Auction>()))
+                .Do(call => call.Arg<Auction>().AuctionId = NewAuctionId);
+
+            Service = new AuctionService(
+                AuctionRepository,
+                UserRepository,
+                TagRepository,
+                Substitute.For<IMediaRepository>(),
+                MediaStorage,
+                EventStream,
+                UnitOfWork,
+                timeProvider,
+                NullLogger<AuctionService>.Instance);
+        }
+
+        public ApplicationUser AddSeller()
+        {
+            var seller = new ApplicationUser { Id = SellerId };
+            UserRepository.GetByIdAsync(SellerId, Arg.Any<CancellationToken>()).Returns(seller);
+            return seller;
+        }
+
+        public Auction AddAuction(Auction auction)
+        {
+            AuctionRepository.GetByIdAsync(AuctionId, Arg.Any<CancellationToken>()).Returns(auction);
+            return auction;
+        }
+
+        public async Task AssertNothingChanged()
+        {
+            await TagRepository.DidNotReceive()
+                .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+            EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+        }
+
+        public async Task AssertNothingDeleted()
+        {
+            AuctionRepository.DidNotReceive().Delete(Arg.Any<Auction>());
+            await UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+            await MediaStorage.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+        }
+
+        public async Task AssertNothingSaved()
+        {
+            AuctionRepository.DidNotReceive().Add(Arg.Any<Auction>());
+            await TagRepository.DidNotReceive()
+                .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+            await UnitOfWork.DidNotReceive()
+                .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+            EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+        }
+    }
 }

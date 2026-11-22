@@ -82,7 +82,8 @@ export interface Api {
   action(id: number, action: "cancel" | "close" | "delete"): Promise<void>;
   upload(id: number, file: File): Promise<AuctionImage>;
   removeImage(id: number, imageId: number): Promise<void>;
-  suggest(files: File[]): Promise<{ title: string; description: string }>;
+  suggest(files: File[]): Promise<{ title: string; description: string; tags: string[] }>;
+  aiStatus(): Promise<{ available: boolean }>;
   subscribe(
     id: number | null,
     filters: Filters,

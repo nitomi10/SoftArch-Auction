@@ -4,7 +4,7 @@ namespace AuctionHouse.Api.Dtos;
 
 public sealed record AuctionImageDto(long Id, string Url);
 
-public sealed record ListingSuggestionDto(string Title, string Description);
+public sealed record ListingSuggestionDto(string Title, string Description, IReadOnlyList<string> Tags);
 
 /// <summary>Server-sent event payload; <see cref="Type"/> is the event name and <see cref="Id"/> its SSE id.</summary>
 public sealed record AuctionNotificationDto(
@@ -29,9 +29,10 @@ public sealed record AuctionDto(
     int BidCount,
     bool IsLeading);
 
+// Nullable so blank text reaches the service, which checks 404, 403 and 409 before validating.
 public sealed record AuctionInputDto(
-    string Title,
-    string Description,
+    string? Title,
+    string? Description,
     decimal StartingPrice,
     decimal BidIncrement,
     DateTime StartsAt,

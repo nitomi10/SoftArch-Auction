@@ -19,6 +19,7 @@ cp .env.example .env
 | `GARAGE_RPC_SECRET` | Garage (S3-compatible storage) RPC secret |
 | `GARAGE_DEFAULT_ACCESS_KEY` | Garage access key (starts with `GK`) |
 | `GARAGE_DEFAULT_SECRET_KEY` | Garage secret key |
+| `AI_API_KEY` | Optional [OpenRouter](https://openrouter.ai) key for AI listing suggestions. Empty: mock suggestions with `UseMockServices=true`, otherwise the feature is off |
 
 The frontend reads two variables, which must be set **before** starting the dev
 server or running the build. Create `frontend/.env.local` from the template:
@@ -113,8 +114,8 @@ configured entirely through environment variables (the ASP.NET Core convention
 nests keys with `__`). Per-environment values live in the compose files, secrets
 in `.env`, and the only committed file,
 `backend/src/AuctionHouse.Api/appsettings.json`, holds the static, non-secret
-defaults shared by all environments (the Garage AWS SDK flags and the bucket
-name). There is no `appsettings.Development.json` or `launchSettings.json`.
+defaults shared by all environments (the Garage AWS SDK flags, the bucket
+name and the AI provider settings). There is no `appsettings.Development.json` or `launchSettings.json`.
 
 | Variable | Purpose | Default |
 |---|---|---|
@@ -127,6 +128,10 @@ name). There is no `appsettings.Development.json` or `launchSettings.json`.
 | `Cors__AllowedOrigins__0` | Allowed browser origins; unset disables CORS | unset |
 | `Cookie__SameSite` | Auth cookie SameSite mode (`Lax`, `None`, `Strict`) | `Lax` |
 | `Logging__LogLevel__Default` | Minimum log level | `Information` |
+| `Ai__ApiKey` | AI provider key, set from `AI_API_KEY`; when set, the real generator is used even in mock mode | unset |
+| `Ai__BaseUrl` | OpenAI-compatible endpoint | `https://openrouter.ai/api/v1` |
+| `Ai__Model` | Model ID (must read images and support structured output) | `google/gemini-3.5-flash-lite` |
+| `Ai__TimeoutSeconds` | Time limit for one suggestion; slower answers return 503 | `30` |
 
 ## Frontend stack and structure
 
