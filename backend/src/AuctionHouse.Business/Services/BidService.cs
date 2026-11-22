@@ -64,12 +64,11 @@ public sealed class BidService : IBidService
         _userRepository.Update(buyer);
 
         // Restore the amount put on hold for the previous bidder, if any
-        if (leading != null)
+        if (leading?.Buyer is { } previousBuyer)
         {
-            var previousBuyer = leading.Buyer;
             var previousTotalCost = AuctionFinancialRules.ReservedAmount(leading.Amount);
-            buyer.Hold -= previousTotalCost;
-            buyer.Balance += previousTotalCost;
+            previousBuyer.Hold -= previousTotalCost;
+            previousBuyer.Balance += previousTotalCost;
             _userRepository.Update(previousBuyer);
         }
 
@@ -77,7 +76,7 @@ public sealed class BidService : IBidService
         var bid = new Bid { Buyer = buyer, Auction = auction, Amount = amount, PlacedAt = now };
         _bidRepository.Add(bid);
 
-        _eventStream.Publish(AuctionEvents.BidPlaced, buyerUserId);
+        _eventStream.Publish(AuctionEvents.BidPlaced, auctionId);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
