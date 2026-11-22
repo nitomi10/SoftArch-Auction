@@ -4,7 +4,7 @@ public sealed class Bid
 {
     public long BidId { get; set; }
 
-    public long BuyerUserId { get; set; }
+    public long? BuyerUserId { get; set; }
 
     public long AuctionId { get; set; }
 
@@ -12,7 +12,7 @@ public sealed class Bid
 
     public DateTime PlacedAt { get; set; }
 
-    public ApplicationUser Buyer { get; set; } = null!;
+    public ApplicationUser? Buyer { get; set; }
 
     public Auction Auction { get; set; } = null!;
 }

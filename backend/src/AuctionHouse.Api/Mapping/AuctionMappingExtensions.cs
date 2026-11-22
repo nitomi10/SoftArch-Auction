@@ -19,7 +19,7 @@ public static class AuctionMappingExtensions
         new(
             auction.AuctionId,
             auction.SellerUserId,
-            auction.Seller.FullName,
+            auction.Seller?.FullName ?? "Deleted account",
             auction.Title,
             auction.Description,
             auction.StartingPrice,

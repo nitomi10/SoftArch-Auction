@@ -132,6 +132,58 @@ public sealed class MockAuctionService(
         return Task.CompletedTask;
     }
 
+    public Task PrepareForUserDeletionAsync(long userId, CancellationToken cancellationToken)
+    {
+        List<long> deletedAuctionIds = [];
+        List<long> cancelledAuctionIds = [];
+        var now = Now;
+        lock (state.Gate)
+        {
+            if (state.Auctions.Any(auction =>
+                    auction.GetStatus(now) == AuctionStatus.Active
+                    && auction.Bids.Any(bid => bid.BuyerUserId == userId)))
+                throw new ConflictException("Your account cannot be deleted while you have bids on active auctions.");
+
+            foreach (var auction in state.Auctions.Where(auction => auction.SellerUserId == userId).ToList())
+            {
+                switch (auction.GetStatus(now))
+                {
+                    case AuctionStatus.Upcoming:
+                        state.Auctions.Remove(auction);
+                        deletedAuctionIds.Add(auction.AuctionId);
+                        break;
+                    case AuctionStatus.Active:
+                        auction.Cancellation = true;
+                        cancelledAuctionIds.Add(auction.AuctionId);
+                        break;
+                }
+            }
+
+            state.SettleEnded(now);
+            foreach (var auction in state.Auctions)
+            {
+                if (auction.SellerUserId == userId)
+                {
+                    auction.SellerUserId = null;
+                    auction.Seller = null;
+                }
+
+                foreach (var bid in auction.Bids.Where(bid => bid.BuyerUserId == userId))
+                {
+                    bid.BuyerUserId = null;
+                    bid.Buyer = null;
+                }
+            }
+        }
+
+        foreach (var auctionId in deletedAuctionIds)
+            events.Publish(AuctionEvents.Deleted, auctionId);
+        foreach (var auctionId in cancelledAuctionIds)
+            events.Publish(AuctionEvents.Cancelled, auctionId);
+
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<Auction>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken)
     {
         lock (state.Gate)

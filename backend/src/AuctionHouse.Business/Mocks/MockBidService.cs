@@ -25,13 +25,13 @@ public sealed class MockBidService(MockState state, IAuctionEventStream events, 
                 throw new ConflictException($"The minimum bid is {minimum:0} HUF.");
 
             var reserved = AuctionFinancialRules.ReservedAmount(amount);
-            var released = leader is null ? 0 : AuctionFinancialRules.ReservedAmount(leader.Amount);
+            var released = leader?.BuyerUserId is null ? 0 : AuctionFinancialRules.ReservedAmount(leader.Amount);
             var available = state.Balances.GetValueOrDefault(buyerUserId, new Balance(0, 0)).Available;
             if (reserved > available + (leader?.BuyerUserId == buyerUserId ? released : 0))
                 throw new ConflictException($"Your available balance does not cover {reserved:0} HUF (bid and buyer fee).");
 
-            if (leader is not null)
-                state.Adjust(leader.BuyerUserId, released, -released);
+            if (leader?.BuyerUserId is { } previousBuyerId)
+                state.Adjust(previousBuyerId, released, -released);
             state.Adjust(buyerUserId, -reserved, reserved);
             bid = new Bid { BidId = state.NextId(), AuctionId = auctionId, BuyerUserId = buyerUserId, Amount = amount, PlacedAt = now };
             auction.Bids.Add(bid);

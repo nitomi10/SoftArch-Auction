@@ -11,7 +11,7 @@ public sealed class BidConfiguration : IEntityTypeConfiguration<Bid>
         builder.ToTable("bids");
         builder.HasKey(bid => bid.BidId);
         builder.Property(bid => bid.BidId).HasColumnName("bid_id").ValueGeneratedOnAdd();
-        builder.Property(bid => bid.BuyerUserId).HasColumnName("buyer_user_id").IsRequired();
+        builder.Property(bid => bid.BuyerUserId).HasColumnName("buyer_user_id");
         builder.Property(bid => bid.AuctionId).HasColumnName("auction_id").IsRequired();
         builder.Property(bid => bid.Amount).HasColumnName("amount").HasPrecision(18, 2);
         builder.Property(bid => bid.PlacedAt).HasColumnName("placed_at").IsRequired();
@@ -19,7 +19,7 @@ public sealed class BidConfiguration : IEntityTypeConfiguration<Bid>
         builder.HasOne(bid => bid.Buyer)
             .WithMany(user => user.Bids)
             .HasForeignKey(bid => bid.BuyerUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne(bid => bid.Auction)
             .WithMany(auction => auction.Bids)
