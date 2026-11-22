@@ -11,8 +11,8 @@ services:
     # Mock the data/business layers by default so the dev stack runs without seeded data.
     - UseMockServices=true
     # Verbose logging for development.
-    - Logging__LogLevel__Default=Trace
-    - Logging__LogLevel__Microsoft.AspNetCore=Debug
+    - Logging__LogLevel__Default=Debug
+    - Logging__LogLevel__Microsoft.AspNetCore=Warning
     # Allow the Vite dev server origin and cross-site auth cookies
     - Cors__AllowedOrigins__0=http://localhost:5173
     - Cookie__SameSite=None
