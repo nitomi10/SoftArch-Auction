@@ -14,7 +14,7 @@ export interface AuctionImage {
 }
 export interface Auction {
   id: number;
-  sellerId: number;
+  sellerId: number | null;
   sellerName: string;
   title: string;
   description: string;

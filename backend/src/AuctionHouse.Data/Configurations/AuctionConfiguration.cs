@@ -11,7 +11,7 @@ public sealed class AuctionConfiguration : IEntityTypeConfiguration<Auction>
         builder.ToTable("auctions");
         builder.HasKey(auction => auction.AuctionId);
         builder.Property(auction => auction.AuctionId).HasColumnName("auction_id").ValueGeneratedOnAdd();
-        builder.Property(auction => auction.SellerUserId).HasColumnName("seller_user_id").IsRequired();
+        builder.Property(auction => auction.SellerUserId).HasColumnName("seller_user_id");
         builder.Property(auction => auction.Title).HasColumnName("title").HasMaxLength(200).IsRequired();
         builder.Property(auction => auction.Description).HasColumnName("description").IsRequired();
         builder.Property(auction => auction.StartDate).HasColumnName("start_date").IsRequired();
@@ -24,7 +24,7 @@ public sealed class AuctionConfiguration : IEntityTypeConfiguration<Auction>
         builder.HasOne(auction => auction.Seller)
             .WithMany(user => user.Auctions)
             .HasForeignKey(auction => auction.SellerUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(auction => auction.SellerUserId);
         builder.HasIndex(auction => auction.StartDate);

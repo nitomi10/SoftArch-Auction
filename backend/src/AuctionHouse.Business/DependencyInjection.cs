@@ -19,6 +19,7 @@ public static class DependencyInjection
         }
         else
         {
+            services.AddSingleton(TimeProvider.System);
             services.AddScoped<IAuctionService, AuctionService>();
             services.AddScoped<IBidService, BidService>();
             services.AddScoped<IUserService, UserService>();

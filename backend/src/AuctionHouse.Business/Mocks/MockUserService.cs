@@ -6,7 +6,11 @@ using Microsoft.AspNetCore.Identity;
 
 namespace AuctionHouse.Business.Mocks;
 
-public sealed class MockUserService(MockState state, UserManager<ApplicationUser> users, TimeProvider timeProvider)
+public sealed class MockUserService(
+    MockState state,
+    UserManager<ApplicationUser> users,
+    IAuctionService auctionService,
+    TimeProvider timeProvider)
     : IUserService
 {
     public Task<ApplicationUser?> GetUserAsync(long userId, CancellationToken cancellationToken) =>
@@ -39,17 +43,13 @@ public sealed class MockUserService(MockState state, UserManager<ApplicationUser
     public async Task DeleteUserAsync(long userId, CancellationToken cancellationToken)
     {
         var user = await Find(userId);
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        await auctionService.PrepareForUserDeletionAsync(userId, cancellationToken);
         lock (state.Gate)
-        {
-            if (state.Auctions.Any(auction => auction.GetStatus(now) == AuctionStatus.Active
-                                              && auction.Bids.Any(bid => bid.BuyerUserId == userId)))
-                throw new ConflictException("Your account cannot be deleted while you have bids on active auctions.");
-            foreach (var auction in state.Auctions.Where(auction => auction.SellerUserId == userId))
-                auction.Cancellation |= auction.GetStatus(now) == AuctionStatus.Active;
-            state.Auctions.RemoveAll(auction => auction.SellerUserId == userId && auction.GetStatus(now) == AuctionStatus.Upcoming);
-            state.SettleEnded(now);
-        }
+            foreach (var payment in state.Payments.Where(payment => payment.UserId == userId))
+            {
+                payment.UserId = null;
+                payment.User = null;
+            }
         Check(await users.DeleteAsync(user));
     }
 

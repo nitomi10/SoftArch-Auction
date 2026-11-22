@@ -605,6 +605,11 @@ export function createDemoApi(options: DemoOptions = {}): Api {
         state.lots = state.lots.filter(
           (lot) => lot.sellerId !== user.id || lot.status !== "upcoming",
         );
+        state.lots
+          .filter((lot) => lot.sellerId === user.id)
+          .forEach((lot) => {
+            lot.sellerId = null;
+          });
         state.users = state.users.filter((value) => value.id !== user.id);
         state.userId = null;
       });

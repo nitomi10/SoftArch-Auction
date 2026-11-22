@@ -14,7 +14,7 @@ public sealed record AuctionNotificationDto(
 
 public sealed record AuctionDto(
     long Id,
-    long SellerId,
+    long? SellerId,
     string SellerName,
     string Title,
     string Description,

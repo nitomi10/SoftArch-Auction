@@ -81,9 +81,10 @@ public sealed class MockState
             if (auction.Bids.MaxBy(bid => bid.Amount) is not { } leader)
                 continue;
             var reserved = Reserved(leader.Amount);
-            Adjust(leader.BuyerUserId, auction.Cancellation ? reserved : 0, -reserved);
-            if (!auction.Cancellation)
-                Adjust(auction.SellerUserId, leader.Amount, 0);
+            if (leader.BuyerUserId is { } buyerUserId)
+                Adjust(buyerUserId, auction.Cancellation ? reserved : 0, -reserved);
+            if (!auction.Cancellation && auction.SellerUserId is { } sellerUserId)
+                Adjust(sellerUserId, leader.Amount, 0);
         }
     }
 

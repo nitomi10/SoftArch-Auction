@@ -149,7 +149,7 @@ namespace AuctionHouse.Data.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("min_increment");
 
-                    b.Property<long>("SellerUserId")
+                    b.Property<long?>("SellerUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("seller_user_id");
 
@@ -221,7 +221,7 @@ namespace AuctionHouse.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("auction_id");
 
-                    b.Property<long>("BuyerUserId")
+                    b.Property<long?>("BuyerUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("buyer_user_id");
 
@@ -265,7 +265,7 @@ namespace AuctionHouse.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("type");
 
-                    b.Property<long>("UserId")
+                    b.Property<long?>("UserId")
                         .HasColumnType("bigint")
                         .HasColumnName("user_id");
 
@@ -396,8 +396,7 @@ namespace AuctionHouse.Data.Migrations
                     b.HasOne("AuctionHouse.Business.Entities.ApplicationUser", "Seller")
                         .WithMany("Auctions")
                         .HasForeignKey("SellerUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Seller");
                 });
@@ -432,8 +431,7 @@ namespace AuctionHouse.Data.Migrations
                     b.HasOne("AuctionHouse.Business.Entities.ApplicationUser", "Buyer")
                         .WithMany("Bids")
                         .HasForeignKey("BuyerUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Auction");
 
@@ -445,8 +443,7 @@ namespace AuctionHouse.Data.Migrations
                     b.HasOne("AuctionHouse.Business.Entities.ApplicationUser", "User")
                         .WithMany("ExternalPayments")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("User");
                 });

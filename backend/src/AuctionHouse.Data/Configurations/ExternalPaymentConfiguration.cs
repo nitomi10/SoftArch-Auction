@@ -11,7 +11,7 @@ public sealed class ExternalPaymentConfiguration : IEntityTypeConfiguration<Exte
         builder.ToTable("external_payments");
         builder.HasKey(ep => ep.PaymentId);
         builder.Property(ep => ep.PaymentId).HasColumnName("payment_id").ValueGeneratedOnAdd();
-        builder.Property(ep => ep.UserId).HasColumnName("user_id").IsRequired();
+        builder.Property(ep => ep.UserId).HasColumnName("user_id");
         builder.Property(ep => ep.Type)
             .HasColumnName("type")
             .HasMaxLength(20)
@@ -25,7 +25,7 @@ public sealed class ExternalPaymentConfiguration : IEntityTypeConfiguration<Exte
         builder.HasOne(ep => ep.User)
             .WithMany(u => u.ExternalPayments)
             .HasForeignKey(ep => ep.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(ep => ep.UserId);
         builder.ToTable(table => table.HasCheckConstraint("ck_external_payments_amount_positive", "\"amount\" > 0"));
