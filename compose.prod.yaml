@@ -39,6 +39,22 @@ services:
     - api
     - database
     - storage_api
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+  migrator:
+    image: auctionhouse-migrator
+    build:
+      context: backend
+      dockerfile: Dockerfile.migrator
+    restart: "no"
+    environment:
+    - ConnectionStrings__AuctionHouse=Host=database;Port=5432;Database=auctionhouse;Username=postgres;Password=${POSTGRES_PASSWORD}
+    networks:
+    - database
+    depends_on:
+      database:
+        condition: service_healthy
   database:
     image: postgres:18.6-alpine3.24@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
     restart: unless-stopped

@@ -8,8 +8,6 @@ services:
     environment:
     - ASPNETCORE_ENVIRONMENT=Development
     - ASPNETCORE_HTTP_PORTS=8080
-    # Mock the data/business layers by default so the dev stack runs without seeded data.
-    - UseMockServices=true
     # Verbose logging for development.
     - Logging__LogLevel__Default=Debug
     - Logging__LogLevel__Microsoft.AspNetCore=Warning
@@ -27,9 +25,32 @@ services:
     - ./backend:/src
     ports:
     - 8080:8080
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+  migrator:
+    image: auctionhouse-backend:dev
+    restart: "no"
+    # Reuse the dev image and the bind-mounted source so new migrations apply
+    # without rebuilding any image. dotnet-ef is baked into Dockerfile.dev.
+    entrypoint: dotnet ef database update --project /src/src/AuctionHouse.Data --startup-project /src/src/AuctionHouse.Api
+    environment:
+    - ConnectionStrings__AuctionHouse=Host=database;Port=5432;Database=auctionhouse;Username=postgres;Password=${POSTGRES_PASSWORD}
+    volumes:
+    - ./backend:/src
+    depends_on:
+      database:
+        condition: service_healthy
   database:
     image: postgres:18.6-alpine3.24@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 1s
+      retries: 5
+      start_period: 5s
+      start_interval: 1s
     environment:
     - POSTGRES_DB=auctionhouse
     - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
