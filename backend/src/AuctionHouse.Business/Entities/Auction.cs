@@ -22,6 +22,8 @@ public sealed class Auction
 
     public bool EarlyCompletion { get; set; }
 
+    public DateTime? SettledAt { get; set; }
+
     public ApplicationUser Seller { get; set; } = null!;
 
     public ICollection<Bid> Bids { get; } = [];
