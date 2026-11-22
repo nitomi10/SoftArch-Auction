@@ -16,7 +16,7 @@ public sealed class AuctionRepository : IAuctionRepository
     private IQueryable<Auction> WithDetails() =>
         _dbContext.Auctions
             .Include(auction => auction.Seller)
-            .Include(auction => auction.Bids)
+            .Include(auction => auction.Bids).ThenInclude(bid => bid.Buyer)
             .Include(auction => auction.Media)
             .Include(auction => auction.AuctionTags).ThenInclude(at => at.Tag)
             .AsSplitQuery();
