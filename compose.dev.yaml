@@ -11,6 +11,7 @@ services:
     # Verbose logging for development.
     - Logging__LogLevel__Default=Debug
     - Logging__LogLevel__Microsoft.AspNetCore=Warning
+    - Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning
     # Allow the Vite dev server origin and cross-site auth cookies
     - Cors__AllowedOrigins__0=http://localhost:5173
     - Cookie__SameSite=None
@@ -33,11 +34,8 @@ services:
       enable-static-serving:
         condition: service_completed_successfully
   enable-static-serving:
-    # Run-to-completion: enable website (static) serving on the bucket, then exit.
-    # Shares objectstorage's network namespace and metadata volume so the Garage
-    # CLI reaches the node over local RPC, exactly as the old exec-based script did.
     image: dxflrs/garage:v2.5.0
-    restart: on-failure
+    restart: "no"
     network_mode: service:objectstorage
     entrypoint: ["/garage"]
     command: ["bucket", "website", "--allow", "auctionhouse"]
