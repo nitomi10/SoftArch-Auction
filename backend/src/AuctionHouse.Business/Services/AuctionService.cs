@@ -14,6 +14,7 @@ public sealed class AuctionService : IAuctionService
     private readonly IAuctionRepository _auctionRepository;
     private readonly IUserRepository _userRepository;
     private readonly ITagRepository _tagRepository;
+    private readonly IMediaRepository _mediaRepository;
     private readonly IMediaStorage _mediaStorage;
     private readonly IAuctionEventStream _eventStream;
     private readonly IUnitOfWork _unitOfWork;
@@ -34,6 +35,7 @@ public sealed class AuctionService : IAuctionService
         _auctionRepository = auctionRepository;
         _userRepository = userRepository;
         _tagRepository = tagRepository;
+        _mediaRepository = mediaRepository;
         _mediaStorage = mediaStorage;
         _eventStream = eventStream;
         _unitOfWork = unitOfWork;
@@ -183,15 +185,49 @@ public sealed class AuctionService : IAuctionService
         long sellerUserId,
         long auctionId,
         Stream image,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var auction = await GetEditableAsync(sellerUserId, auctionId, now, cancellationToken);
 
-    public Task RemoveImageAsync(
+        await ValidateImageAsync(image, cancellationToken);
+
+        var blobId = await _mediaStorage.SaveAsync(image, cancellationToken);
+        var media = new Media { AuctionId = auction.AuctionId, BlobId = blobId };
+        _mediaRepository.Add(media);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        _eventStream.Publish(AuctionEvents.Updated, auction.AuctionId);
+
+        return media;
+    }
+
+    public async Task RemoveImageAsync(
         long sellerUserId,
         long auctionId,
         long imageId,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var auction = await GetEditableAsync(sellerUserId, auctionId, now, cancellationToken);
+
+        var media = await _mediaRepository.GetByIdAsync(imageId, cancellationToken);
+
+        // Treat an image that belongs to another auction as missing: don't confirm it exists to a non-owner.
+        if (media is null || media.AuctionId != auctionId)
+            throw new NotFoundException("Image not found.");
+
+        _mediaRepository.Delete(media);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Try to avoid leaving the object storage inconsistent state.
+        // Though if it is still interrupted in a non-controlled manner,
+        // the object storage can still be cleaned-up periodically by a job.
+        await _mediaStorage.DeleteAsync(media.BlobId, CancellationToken.None);
+
+        _eventStream.Publish(AuctionEvents.Updated, auction.AuctionId);
+    }
 
     public async Task FinalizeExpiredAuctionsAsync(CancellationToken cancellationToken)
     {
@@ -293,6 +329,34 @@ public sealed class AuctionService : IAuctionService
         auction.MinIncrement = draft.MinIncrement;
         auction.StartDate = draft.StartDate;
         auction.EndDate = draft.EndDate;
+    }
+
+    private const int MaxImageBytes = 5 * 1024 * 1024;
+
+    // PNG files start with this 8-byte signature. MediaStorage stores and serves every blob as
+    // image/png, so uploads are limited to PNG to keep the stored content type honest.
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    // Enforces the PNG-only, 5 MB limit and leaves the stream rewound so SaveAsync reads from the start.
+    // Expects a seekable stream (ASP.NET's IFormFile.OpenReadStream returns one).
+    private static async Task ValidateImageAsync(Stream image, CancellationToken cancellationToken)
+    {
+        if (!image.CanSeek)
+            throw new ValidationException("The image could not be read.");
+
+        if (image.Length is 0 or > MaxImageBytes)
+            throw new ValidationException("Images must be PNG files of at most 5 MB.");
+
+        if (image.Length < PngSignature.Length)
+            throw new ValidationException("Images must be PNG files of at most 5 MB.");
+
+        var header = new byte[PngSignature.Length];
+        image.Position = 0;
+        await image.ReadExactlyAsync(header, cancellationToken);
+        image.Position = 0;
+
+        if (!header.AsSpan().SequenceEqual(PngSignature))
+            throw new ValidationException("Images must be PNG files of at most 5 MB.");
     }
 
     private async Task ReplaceTagsAsync(Auction auction, IReadOnlyList<string> tags, CancellationToken cancellationToken)

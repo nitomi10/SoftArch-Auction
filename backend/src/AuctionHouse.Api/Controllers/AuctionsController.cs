@@ -31,7 +31,7 @@ public sealed class AuctionsController(
 
     /// <summary>Resolves a stored blob id to a URL the browser can request. Images are stored inline
     /// (data URIs), so the blob id already is the URL.</summary>
-    private static string ImageUrl(string blobId) => blobId;
+    private static string ImageUrl(string blobId) => $"/uploads/{blobId}";
 
     private AuctionDto ToDto(Business.Entities.Auction auction) => auction.ToDto(ViewerId, Now, ImageUrl);
 
