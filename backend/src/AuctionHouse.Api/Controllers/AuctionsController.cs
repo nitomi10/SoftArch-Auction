@@ -148,12 +148,14 @@ public sealed class AuctionsController(
     [Authorize]
     [RequestSizeLimit(55 * 1024 * 1024)] // 10 photos x 5 MB plus multipart overhead
     public async Task<ActionResult<ListingSuggestionDto>> Suggest(
-        [FromForm] List<IFormFile> files,
+        [FromForm] List<IFormFile>? files,
         [FromServices] ListingSuggestionService suggestions,
         CancellationToken cancellationToken)
     {
         if (!suggestions.IsAvailable)
             return Problem("AI suggestions are not configured.", statusCode: StatusCodes.Status501NotImplemented);
+        if (files is null || files.Count == 0)
+            return Problem("Add at least one photo.", statusCode: StatusCodes.Status422UnprocessableEntity);
 
         var images = files.Select(file => file.OpenReadStream()).ToList();
         try
