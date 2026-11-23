@@ -23,4 +23,6 @@ public sealed class UnitOfWork : IUnitOfWork
         await _dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public void ClearChanges() => _dbContext.ChangeTracker.Clear();
 }

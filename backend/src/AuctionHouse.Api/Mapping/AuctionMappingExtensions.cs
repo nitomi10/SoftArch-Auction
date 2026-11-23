@@ -40,7 +40,7 @@ public static class AuctionMappingExtensions
         new(bid.BidId, bid.Amount, bid.PlacedAt, bid.BuyerUserId == viewerUserId);
 
     public static ListingSuggestionDto ToDto(this ListingSuggestion suggestion) =>
-        new(suggestion.Title, suggestion.Description);
+        new(suggestion.Title, suggestion.Description, suggestion.Tags);
 
     public static AuctionNotificationDto ToDto(this AuctionNotification notification) =>
         new(notification.Id, notification.Type, notification.AuctionId);
@@ -49,8 +49,8 @@ public static class AuctionMappingExtensions
     public static Auction ToEntity(this AuctionInputDto input) =>
         new()
         {
-            Title = input.Title,
-            Description = input.Description,
+            Title = input.Title ?? "",
+            Description = input.Description ?? "",
             StartingPrice = input.StartingPrice,
             MinIncrement = input.BidIncrement,
             StartDate = input.StartsAt,

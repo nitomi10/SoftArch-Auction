@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AuctionHouse.Api.Tests/AuctionHouse.Api.Tests.csproj" />
+    <Project Path="tests/AuctionHouse.Tests/AuctionHouse.Tests.csproj" />
     <Project Path="tests/AuctionHouse.Unit.Tests/AuctionHouse.Unit.Tests.csproj" />
   </Folder>
 </Solution>

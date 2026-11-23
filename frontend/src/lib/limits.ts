@@ -8,3 +8,4 @@ export const PASSWORD_HINT = `At least ${PASSWORD_MIN} characters, with an upper
 export const MONEY_MAX = 1_000_000_000;
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const IMAGE_MIME = "image/png";
+export const AI_PHOTOS_MAX = 10;

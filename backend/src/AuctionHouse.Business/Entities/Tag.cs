@@ -6,5 +6,7 @@ public sealed class Tag
 
     public required string Name { get; set; }
 
+    public string NormalizedName { get; set; } = string.Empty;
+
     public ICollection<AuctionTag> AuctionTags { get; } = [];
 }

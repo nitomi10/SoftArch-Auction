@@ -5,6 +5,7 @@ import { auctionSchema, toAuctionInput, toFormValues } from "../src/features/edi
 import { filtersFromParams, pickerDateToUrl, splitTags, urlDateToPicker } from "../src/lib/filters";
 import { formatMoney, plural, safeRedirect } from "../src/lib/format";
 import { buyerFee, minimumBid, reservedAmount } from "../src/lib/pricing";
+import { isValidTag, normalizeTag, toCategorySpelling, uniqueTags } from "../src/lib/tags";
 import { auction } from "./utils";
 import { loginPath } from "../src/auth";
 
@@ -68,6 +69,24 @@ describe("filters", () => {
   });
 });
 
+describe("tags", () => {
+  it("normalizes like the backend, with & as and", () => {
+    expect(normalizeTag("  Art &  Objects ")).toBe("art and objects");
+    expect(isValidTag(normalizeTag("Caf\u00e9 chairs"))).toBe(true);
+    expect(isValidTag(normalizeTag("bad!tag"))).toBe(false);
+    expect(isValidTag("x".repeat(31))).toBe(false);
+  });
+
+  it("maps AI tags to the category spelling and keeps the first spelling of duplicates", () => {
+    expect(toCategorySpelling("art and objects")).toBe("Art & objects");
+    expect(toCategorySpelling("watches")).toBe("watches");
+    expect(uniqueTags(["Furniture", " furniture", "", "watches"])).toEqual([
+      "Furniture",
+      "watches",
+    ]);
+  });
+});
+
 describe("auction schema", () => {
   const valid = {
     ...toFormValues(undefined, dayjs().add(1, "day")),
@@ -90,6 +109,14 @@ describe("auction schema", () => {
     const paths = result.error?.issues.map((issue) => issue.path.join("."));
     expect(paths).toContain("startsAt");
     expect(paths).toContain("endsAt");
+  });
+
+  it("accepts any number of valid tags but rejects a bad one", () => {
+    const many = Array.from({ length: 8 }, (_, index) => `tag ${index}`);
+    expect(auctionSchema.safeParse({ ...valid, tags: [...many, "Art & objects"] }).success).toBe(
+      true,
+    );
+    expect(auctionSchema.safeParse({ ...valid, tags: ["bad!tag"] }).success).toBe(false);
   });
 
   it("rejects empty prices and fractional amounts", () => {

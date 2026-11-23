@@ -24,7 +24,7 @@ public sealed class BidConfiguration : IEntityTypeConfiguration<Bid>
         builder.HasOne(bid => bid.Auction)
             .WithMany(auction => auction.Bids)
             .HasForeignKey(bid => bid.AuctionId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(bid => bid.BuyerUserId);
         builder.HasIndex(bid => bid.AuctionId);

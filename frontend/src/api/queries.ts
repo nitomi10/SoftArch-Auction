@@ -17,6 +17,7 @@ export const queryKeys = {
   similar: (id: number, tags: string[]) => ["auctions", "similar", id, tags] as const,
   myAuctions: ["auctions", "mine"] as const,
   myBids: ["auctions", "my-bids"] as const,
+  aiStatus: ["ai-status"] as const,
 };
 
 export const sessionQuery = queryOptions({
@@ -36,6 +37,17 @@ export function useBalance() {
     queryKey: queryKeys.balance,
     queryFn: () => api.balance(),
     enabled: !!user,
+  });
+}
+
+export function useAiStatus() {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: queryKeys.aiStatus,
+    queryFn: () => api.aiStatus(),
+    enabled: !!user,
+    // Only changes when the server restarts with a different AI key.
+    staleTime: Infinity,
   });
 }
 

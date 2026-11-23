@@ -31,7 +31,7 @@ public sealed class AuctionsController(
 
     /// <summary>Resolves a stored blob id to a URL the browser can request. Images are stored inline
     /// (data URIs), so the blob id already is the URL.</summary>
-    private static string ImageUrl(string blobId) => blobId;
+    private static string ImageUrl(string blobId) => $"/uploads/{blobId}";
 
     private AuctionDto ToDto(Business.Entities.Auction auction) => auction.ToDto(ViewerId, Now, ImageUrl);
 
@@ -144,22 +144,30 @@ public sealed class AuctionsController(
         return NoContent();
     }
 
-    /// <summary>Suggests a listing from the first photo; 501 when no generator is configured.</summary>
     [HttpPost("ai-suggestions")]
     [Authorize]
+    [RequestSizeLimit(55 * 1024 * 1024)] // 10 photos x 5 MB plus multipart overhead
     public async Task<ActionResult<ListingSuggestionDto>> Suggest(
         [FromForm] List<IFormFile>? files,
-        [FromServices] IAiDescriptionGenerator? generator,
+        [FromServices] ListingSuggestionService suggestions,
         CancellationToken cancellationToken)
     {
-        if (generator is null)
+        if (!suggestions.IsAvailable)
             return Problem("AI suggestions are not configured.", statusCode: StatusCodes.Status501NotImplemented);
         if (files is null || files.Count == 0)
             return Problem("Add at least one photo.", statusCode: StatusCodes.Status422UnprocessableEntity);
 
-        await using var image = files[0].OpenReadStream();
-        var suggestion = await generator.SuggestAsync(image, cancellationToken);
-        return Ok(suggestion.ToDto());
+        var images = files.Select(file => file.OpenReadStream()).ToList();
+        try
+        {
+            var suggestion = await suggestions.SuggestAsync(images, cancellationToken);
+            return Ok(suggestion.ToDto());
+        }
+        finally
+        {
+            foreach (var image in images)
+                await image.DisposeAsync();
+        }
     }
 
     /// <summary>Every auction event; clients refetch their filtered list when one arrives.</summary>

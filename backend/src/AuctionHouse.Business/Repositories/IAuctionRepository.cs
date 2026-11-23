@@ -27,6 +27,8 @@ public interface IAuctionRepository
         int take,
         CancellationToken cancellationToken);
 
+    Task LockAsync(long auctionId, CancellationToken cancellationToken);
+
     void Add(Auction auction);
 
     void Update(Auction auction);

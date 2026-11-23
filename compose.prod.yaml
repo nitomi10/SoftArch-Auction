@@ -27,6 +27,7 @@ services:
     # Limit logging to info and above to avoid excessive output
     - Logging__LogLevel__Default=Information
     - Logging__LogLevel__Microsoft.AspNetCore=Warning
+    - Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning
     # Enforce same-site Lax cookies; CORS is unnecessary though (frontend behind nginx)
     - Cookie__SameSite=Lax
     # Connection details for PostgreSQL and the Garage S3 endpoint
@@ -35,6 +36,8 @@ services:
     - AWS_ACCESS_KEY_ID=${GARAGE_DEFAULT_ACCESS_KEY}
     - AWS_SECRET_ACCESS_KEY=${GARAGE_DEFAULT_SECRET_KEY}
     - Storage__BucketName=auctionhouse
+    # Optional: without a key, AI uses the mock (mock mode) or is off
+    - Ai__ApiKey=${AI_API_KEY:-}
     networks:
     - api
     - database
@@ -42,6 +45,22 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
+      enable-static-serving:
+        condition: service_completed_successfully
+  enable-static-serving:
+    image: dxflrs/garage:v2.5.0
+    restart: "no"
+    network_mode: service:objectstorage
+    entrypoint: ["/garage"]
+    command: ["bucket", "website", "--allow", "auctionhouse"]
+    environment:
+    - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET}
+    volumes:
+    - ./garage.toml:/etc/garage.toml:ro
+    - objectstorage_meta:/var/lib/garage/meta
+    depends_on:
+      objectstorage:
+        condition: service_started
   migrator:
     image: auctionhouse-migrator
     build:

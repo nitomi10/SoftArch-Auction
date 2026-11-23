@@ -792,7 +792,12 @@ export function createDemoApi(options: DemoOptions = {}): Api {
       return {
         title: subject.charAt(0).toUpperCase() + subject.slice(1),
         description: `Demo suggestion (not AI-generated): ${subject}. Add the item's condition, dimensions and collection details before publishing.`,
+        tags: [],
       };
+    },
+    async aiStatus() {
+      account(read());
+      return { available: true };
     },
     subscribe(_id, _filters, onChange, onError) {
       const listener = { change: onChange, error: onError };

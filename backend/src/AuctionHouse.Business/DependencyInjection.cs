@@ -15,7 +15,6 @@ public static class DependencyInjection
             services.AddScoped<IAuctionService, MockAuctionService>();
             services.AddScoped<IBidService, MockBidService>();
             services.AddScoped<IUserService, MockUserService>();
-            services.AddSingleton<IAiDescriptionGenerator, MockAiDescriptionGenerator>();
         }
         else
         {
@@ -24,6 +23,8 @@ public static class DependencyInjection
             services.AddScoped<IBidService, BidService>();
             services.AddScoped<IUserService, UserService>();
         }
+
+        services.AddScoped<ListingSuggestionService>();
 
         return services;
     }

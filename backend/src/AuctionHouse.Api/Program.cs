@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 var useMocks = builder.Configuration.GetValue<bool>("UseMockServices");
 builder.Services.AddDataLayer(builder.Configuration, useInMemoryDatabase: useMocks);
 builder.Services.AddBusinessLayer(useMocks);
+builder.Services.AddAiGenerator(builder.Configuration, useMocks);
 
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
