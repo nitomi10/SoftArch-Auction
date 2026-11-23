@@ -639,6 +639,179 @@ public sealed class AuctionServiceTests
         Assert.Same(auction, Assert.Single(result));
     }
 
+    [Fact]
+    public async Task AddImageAsync_WithValidPng_SavesBlobAndMediaAndPublishes()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        fixture.MediaStorage.SaveAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>()).Returns("blob-1.png");
+        using var image = CreatePngStream();
+
+        var media = await fixture.Service.AddImageAsync(SellerId, AuctionId, image, CancellationToken.None);
+
+        Assert.Equal("blob-1.png", media.BlobId);
+        Assert.Equal(auction.AuctionId, media.AuctionId);
+        fixture.MediaRepository.Received(1).Add(media);
+        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Updated, auction.AuctionId);
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenNotSeller_ThrowsAndSavesNothing()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        using var image = CreatePngStream();
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => fixture.Service.AddImageAsync(OtherUserId, AuctionId, image, CancellationToken.None));
+
+        fixture.MediaRepository.DidNotReceive().Add(Arg.Any<Media>());
+        await fixture.MediaStorage.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenAuctionStarted_ThrowsConflict()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateStartedAuction());
+        using var image = CreatePngStream();
+
+        await Assert.ThrowsAsync<ConflictException>(
+            () => fixture.Service.AddImageAsync(SellerId, AuctionId, image, CancellationToken.None));
+
+        await fixture.MediaStorage.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenAuctionMissing_ThrowsNotFound()
+    {
+        var fixture = new Fixture();
+        using var image = CreatePngStream();
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => fixture.Service.AddImageAsync(SellerId, AuctionId, image, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenEmpty_ThrowsValidation()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        using var image = new MemoryStream();
+
+        await Assert.ThrowsAsync<ValidationException>(
+            () => fixture.Service.AddImageAsync(SellerId, AuctionId, image, CancellationToken.None));
+
+        await fixture.MediaStorage.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenTooLarge_ThrowsValidation()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        using var image = CreatePngStream(5 * 1024 * 1024 + 1);
+
+        await Assert.ThrowsAsync<ValidationException>(
+            () => fixture.Service.AddImageAsync(SellerId, AuctionId, image, CancellationToken.None));
+
+        await fixture.MediaStorage.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenNotPng_ThrowsValidation()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        // A JPEG-like header, not a PNG signature.
+        using var image = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46]);
+
+        await Assert.ThrowsAsync<ValidationException>(
+            () => fixture.Service.AddImageAsync(SellerId, AuctionId, image, CancellationToken.None));
+
+        await fixture.MediaStorage.DidNotReceive().SaveAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RemoveImageAsync_WithOwnImage_DeletesMediaBlobAndPublishes()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddAuction(CreateUpcomingAuction());
+        var media = new Media { MediaId = 5, AuctionId = AuctionId, BlobId = "blob-5.png" };
+        fixture.MediaRepository.GetByIdAsync(media.MediaId, Arg.Any<CancellationToken>()).Returns(media);
+
+        await fixture.Service.RemoveImageAsync(SellerId, AuctionId, media.MediaId, CancellationToken.None);
+
+        fixture.MediaRepository.Received(1).Delete(media);
+        await fixture.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await fixture.MediaStorage.Received(1).DeleteAsync("blob-5.png", Arg.Any<CancellationToken>());
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Updated, auction.AuctionId);
+    }
+
+    [Fact]
+    public async Task RemoveImageAsync_WhenNotSeller_ThrowsAndDeletesNothing()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => fixture.Service.RemoveImageAsync(OtherUserId, AuctionId, 5, CancellationToken.None));
+
+        fixture.MediaRepository.DidNotReceive().Delete(Arg.Any<Media>());
+        await fixture.MediaStorage.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RemoveImageAsync_WhenAuctionStarted_ThrowsConflict()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateStartedAuction());
+
+        await Assert.ThrowsAsync<ConflictException>(
+            () => fixture.Service.RemoveImageAsync(SellerId, AuctionId, 5, CancellationToken.None));
+
+        fixture.MediaRepository.DidNotReceive().Delete(Arg.Any<Media>());
+    }
+
+    [Fact]
+    public async Task RemoveImageAsync_WhenImageMissing_ThrowsNotFound()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        fixture.MediaRepository.GetByIdAsync(5, Arg.Any<CancellationToken>()).Returns((Media?)null);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => fixture.Service.RemoveImageAsync(SellerId, AuctionId, 5, CancellationToken.None));
+
+        fixture.MediaRepository.DidNotReceive().Delete(Arg.Any<Media>());
+    }
+
+    [Fact]
+    public async Task RemoveImageAsync_WhenImageBelongsToAnotherAuction_ThrowsNotFound()
+    {
+        var fixture = new Fixture();
+        fixture.AddAuction(CreateUpcomingAuction());
+        var media = new Media { MediaId = 5, AuctionId = AuctionId + 1, BlobId = "blob-5.png" };
+        fixture.MediaRepository.GetByIdAsync(media.MediaId, Arg.Any<CancellationToken>()).Returns(media);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => fixture.Service.RemoveImageAsync(SellerId, AuctionId, media.MediaId, CancellationToken.None));
+
+        fixture.MediaRepository.DidNotReceive().Delete(Arg.Any<Media>());
+        await fixture.MediaStorage.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    private static MemoryStream CreatePngStream(int length = 64)
+    {
+        var bytes = new byte[length];
+        // Valid PNG signature so format validation passes.
+        byte[] signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        signature.CopyTo(bytes, 0);
+        return new MemoryStream(bytes);
+    }
+
     private static Auction CreateDraft() => new()
     {
         Title = "Oak table",
@@ -669,6 +842,7 @@ public sealed class AuctionServiceTests
         public IAuctionRepository AuctionRepository { get; } = Substitute.For<IAuctionRepository>();
         public IUserRepository UserRepository { get; } = Substitute.For<IUserRepository>();
         public ITagRepository TagRepository { get; } = Substitute.For<ITagRepository>();
+        public IMediaRepository MediaRepository { get; } = Substitute.For<IMediaRepository>();
         public IMediaStorage MediaStorage { get; } = Substitute.For<IMediaStorage>();
         public IAuctionEventStream EventStream { get; } = Substitute.For<IAuctionEventStream>();
         public IUnitOfWork UnitOfWork { get; } = Substitute.For<IUnitOfWork>();
@@ -693,7 +867,7 @@ public sealed class AuctionServiceTests
                 AuctionRepository,
                 UserRepository,
                 TagRepository,
-                Substitute.For<IMediaRepository>(),
+                MediaRepository,
                 MediaStorage,
                 EventStream,
                 UnitOfWork,

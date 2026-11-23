@@ -44,6 +44,25 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
+      enable-static-serving:
+        condition: service_completed_successfully
+  enable-static-serving:
+    # Run-to-completion: enable website (static) serving on the bucket, then exit.
+    # Shares objectstorage's network namespace and metadata volume so the Garage
+    # CLI reaches the node over local RPC, exactly as the old exec-based script did.
+    image: dxflrs/garage:v2.5.0
+    restart: on-failure
+    network_mode: service:objectstorage
+    entrypoint: ["/garage"]
+    command: ["bucket", "website", "--allow", "auctionhouse"]
+    environment:
+    - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET}
+    volumes:
+    - ./garage.toml:/etc/garage.toml:ro
+    - objectstorage_meta:/var/lib/garage/meta
+    depends_on:
+      objectstorage:
+        condition: service_started
   migrator:
     image: auctionhouse-migrator
     build:
