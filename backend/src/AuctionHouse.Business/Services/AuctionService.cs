@@ -297,7 +297,9 @@ public sealed class AuctionService : IAuctionService
 
     private async Task ReplaceTagsAsync(Auction auction, IReadOnlyList<string> tags, CancellationToken cancellationToken)
     {
-        var savedTags = await _tagRepository.GetOrCreateAsync(ListingRules.CleanTags(tags), cancellationToken);
+        var tagNames = ListingRules.CleanTags(tags);
+        await _tagRepository.AddMissingAsync(tagNames, cancellationToken);
+        var savedTags = await _tagRepository.GetByNamesAsync(tagNames, cancellationToken);
         var savedTagIds = savedTags.Select(tag => tag.TagId).ToHashSet();
 
         foreach (var link in auction.AuctionTags.Where(link => !savedTagIds.Contains(link.TagId)).ToList())

@@ -14,12 +14,12 @@ public sealed class TagRepository : ITagRepository
         _dbContext = dbContext;
     }
 
-    public async Task<IReadOnlyList<Tag>> GetOrCreateAsync(
+    public async Task AddMissingAsync(
         IReadOnlyCollection<string> names,
         CancellationToken cancellationToken)
     {
         if (names.Count == 0)
-            return [];
+            return;
 
         // Sorted so two transactions inserting the same new tags can't deadlock.
         var sortedNames = names.OrderBy(ListingRules.NormalizeTag, StringComparer.Ordinal).ToArray();
@@ -32,6 +32,16 @@ public sealed class TagRepository : ITagRepository
             ON CONFLICT (normalized_name) DO NOTHING
             """,
             cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Tag>> GetByNamesAsync(
+        IReadOnlyCollection<string> names,
+        CancellationToken cancellationToken)
+    {
+        if (names.Count == 0)
+            return [];
+
+        var normalizedNames = names.Select(ListingRules.NormalizeTag).ToArray();
 
         return await _dbContext.Tags
             .Where(tag => normalizedNames.Contains(tag.NormalizedName))

@@ -4,7 +4,11 @@ namespace AuctionHouse.Business.Repositories;
 
 public interface ITagRepository
 {
-    Task<IReadOnlyList<Tag>> GetOrCreateAsync(
+    Task AddMissingAsync(
+        IReadOnlyCollection<string> names,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Tag>> GetByNamesAsync(
         IReadOnlyCollection<string> names,
         CancellationToken cancellationToken);
 }

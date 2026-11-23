@@ -138,8 +138,8 @@ public sealed class AuctionServiceTests
         fixture.AddSeller();
         IReadOnlyCollection<string>? savedNames = null;
         fixture.TagRepository
-            .GetOrCreateAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
-            .Returns([]);
+            .AddMissingAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
 
         await fixture.Service.CreateAsync(
             SellerId,
@@ -158,7 +158,7 @@ public sealed class AuctionServiceTests
         var reused = new Tag { TagId = 1, Name = "Art & objects", NormalizedName = "art and objects" };
         var created = new Tag { TagId = 2, Name = "Lamps", NormalizedName = "lamps" };
         fixture.TagRepository
-            .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .GetByNamesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns([reused, created]);
 
         var result = await fixture.Service.CreateAsync(
@@ -312,7 +312,7 @@ public sealed class AuctionServiceTests
         auction.AuctionTags.Add(keptLink);
         auction.AuctionTags.Add(new AuctionTag { AuctionId = AuctionId, TagId = removed.TagId, Tag = removed });
         fixture.TagRepository
-            .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .GetByNamesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
             .Returns([kept, added]);
 
         await fixture.Service.UpdateAsync(
@@ -336,7 +336,8 @@ public sealed class AuctionServiceTests
         {
             fixture.AuctionRepository.LockAsync(AuctionId, Arg.Any<CancellationToken>());
             fixture.AuctionRepository.GetByIdAsync(AuctionId, Arg.Any<CancellationToken>());
-            fixture.TagRepository.GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+            fixture.TagRepository.AddMissingAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+            fixture.TagRepository.GetByNamesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
         });
     }
 
@@ -354,7 +355,7 @@ public sealed class AuctionServiceTests
 
         Assert.Equal("Oak table", auction.Title);
         await fixture.TagRepository.DidNotReceive()
-            .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+            .AddMissingAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
         fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
     }
 
@@ -556,8 +557,8 @@ public sealed class AuctionServiceTests
         fixture.AddSeller();
         IReadOnlyCollection<string>? savedNames = null;
         fixture.TagRepository
-            .GetOrCreateAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
-            .Returns([]);
+            .AddMissingAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
 
         await fixture.Service.CreateAsync(SellerId, CreateDraft(), [null!, "Books"], CancellationToken.None);
 
@@ -571,8 +572,8 @@ public sealed class AuctionServiceTests
         fixture.AddAuction(CreateUpcomingAuction());
         IReadOnlyCollection<string>? savedNames = null;
         fixture.TagRepository
-            .GetOrCreateAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
-            .Returns([]);
+            .AddMissingAsync(Arg.Do<IReadOnlyCollection<string>>(names => savedNames = names), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
 
         await fixture.Service.UpdateAsync(SellerId, AuctionId, CreateDraft(), [null!, "Books"], CancellationToken.None);
 
@@ -679,7 +680,7 @@ public sealed class AuctionServiceTests
             timeProvider.GetUtcNow().Returns(FixedTime);
 
             TagRepository
-                .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+                .GetByNamesAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
                 .Returns([]);
             UnitOfWork
                 .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
@@ -716,7 +717,7 @@ public sealed class AuctionServiceTests
         public async Task AssertNothingChanged()
         {
             await TagRepository.DidNotReceive()
-                .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+                .AddMissingAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
             EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
         }
 
@@ -732,7 +733,7 @@ public sealed class AuctionServiceTests
         {
             AuctionRepository.DidNotReceive().Add(Arg.Any<Auction>());
             await TagRepository.DidNotReceive()
-                .GetOrCreateAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+                .AddMissingAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
             await UnitOfWork.DidNotReceive()
                 .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
             EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
