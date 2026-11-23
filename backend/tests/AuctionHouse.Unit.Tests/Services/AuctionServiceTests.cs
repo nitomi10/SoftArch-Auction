@@ -15,7 +15,9 @@ public sealed class AuctionServiceTests
     private const long SellerId = 7;
     private const long NewAuctionId = 100;
     private const long AuctionId = 42;
+    private const long SecondAuctionId = 43;
     private const long OtherUserId = 8;
+    private const long BuyerId = 9;
     private static readonly DateTimeOffset FixedTime = new(2025, 2, 3, 4, 5, 6, TimeSpan.Zero);
     private static readonly DateTime Now = FixedTime.UtcDateTime;
 
@@ -803,6 +805,370 @@ public sealed class AuctionServiceTests
         await fixture.MediaStorage.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WithWinner_TakesHoldAndPaysSeller()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddExpiredAuction();
+        AddBid(auction, BuyerId, 200);
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(BuyerId, 0, -210, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(SellerId, 200, 0, Arg.Any<CancellationToken>());
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WithDeletedSeller_RefundsWinner()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddExpiredAuction();
+        auction.SellerUserId = null;
+        AddBid(auction, BuyerId, 200);
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(BuyerId, 210, -210, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WithDeletedWinner_StillPaysSeller()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddExpiredAuction();
+        AddBid(auction, null, 200);
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(SellerId, 200, 0, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WithNoBids_SettlesWithoutMovingMoney()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddExpiredAuction();
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        await fixture.UserRepository.DidNotReceive().TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_LocksBeforeLoading()
+    {
+        var fixture = new Fixture();
+        fixture.AddExpiredAuction();
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.AuctionRepository.GetExpiredOpenIdsAsync(Now, Arg.Any<int>(), Arg.Any<CancellationToken>());
+            fixture.AuctionRepository.LockAsync(AuctionId, Arg.Any<CancellationToken>());
+            fixture.AuctionRepository.GetByIdAsync(AuctionId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WhenOneSaveFails_StillSettlesTheNext()
+    {
+        var fixture = new Fixture();
+        fixture.AddExpiredAuction();
+        var next = fixture.AddSecondExpiredAuction();
+        AddBid(next, BuyerId, 200);
+        fixture.FailFirstSave();
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(BuyerId, 0, -210, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(SellerId, 200, 0, Arg.Any<CancellationToken>());
+        Assert.Equal(Now, next.SettledAt);
+        fixture.EventStream.DidNotReceive().Publish(AuctionEvents.Closed, AuctionId);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, SecondAuctionId);
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WhenOneSaveFails_ClearsChangesBeforeTheNext()
+    {
+        var fixture = new Fixture();
+        fixture.AddExpiredAuction();
+        fixture.AddSecondExpiredAuction();
+        fixture.FailFirstSave();
+
+        await fixture.Service.FinalizeExpiredAuctionsAsync(CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            fixture.UnitOfWork.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+            fixture.UnitOfWork.ClearChanges();
+            fixture.UnitOfWork.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task FinalizeExpiredAuctionsAsync_WhenShutdownCancels_StopsTheLoop()
+    {
+        var fixture = new Fixture();
+        fixture.AddExpiredAuction();
+        fixture.AddSecondExpiredAuction();
+        using var shutdown = new CancellationTokenSource();
+        fixture.UnitOfWork
+            .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                shutdown.Cancel();
+                return Task.FromCanceled(shutdown.Token);
+            });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            fixture.Service.FinalizeExpiredAuctionsAsync(shutdown.Token));
+
+        await fixture.UnitOfWork.Received(1).ExecuteInTransactionAsync(
+            Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+        fixture.UnitOfWork.DidNotReceive().ClearChanges();
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    [Fact]
+    public async Task TerminateAsync_WithBids_RefundsOnlyTheLeader()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+        AddBid(auction, OtherUserId, 150);
+        AddBid(auction, BuyerId, 200);
+
+        await fixture.Service.TerminateAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(BuyerId, 210, -210, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.True(auction.Cancellation);
+        Assert.False(auction.EarlyCompletion);
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Cancelled, AuctionId);
+    }
+
+    [Fact]
+    public async Task TerminateAsync_WithNoBids_SettlesWithoutMovingMoney()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+
+        await fixture.Service.TerminateAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.UserRepository.DidNotReceive().TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.True(auction.Cancellation);
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Cancelled, AuctionId);
+    }
+
+    [Fact]
+    public async Task TerminateAsync_WithDeletedLeader_SettlesWithoutMovingMoney()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+        AddBid(auction, null, 200);
+
+        await fixture.Service.TerminateAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.UserRepository.DidNotReceive().TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.True(auction.Cancellation);
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Cancelled, AuctionId);
+    }
+
+    [Fact]
+    public async Task CloseEarlyAsync_WithBids_TakesWinnerHoldAndPaysSeller()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+        AddBid(auction, OtherUserId, 150);
+        AddBid(auction, BuyerId, 200);
+
+        await fixture.Service.CloseEarlyAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(BuyerId, 0, -210, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(SellerId, 200, 0, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(2).TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.True(auction.EarlyCompletion);
+        Assert.False(auction.Cancellation);
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Fact]
+    public async Task CloseEarlyAsync_WithNoBids_SettlesWithoutMovingMoney()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+
+        await fixture.Service.CloseEarlyAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.UserRepository.DidNotReceive().TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.True(auction.EarlyCompletion);
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Fact]
+    public async Task CloseEarlyAsync_WithDeletedLeader_StillPaysSeller()
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+        AddBid(auction, null, 200);
+
+        await fixture.Service.CloseEarlyAsync(SellerId, AuctionId, CancellationToken.None);
+
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(SellerId, 200, 0, Arg.Any<CancellationToken>());
+        await fixture.UserRepository.Received(1).TryAdjustFundsAsync(
+            Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+        Assert.True(auction.EarlyCompletion);
+        Assert.Equal(Now, auction.SettledAt);
+        fixture.EventStream.Received(1).Publish(AuctionEvents.Closed, AuctionId);
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("close")]
+    public async Task EndAuction_WhenAuctionDoesNotExist_ThrowsNotFound(string action)
+    {
+        var fixture = new Fixture();
+
+        await Assert.ThrowsAsync<NotFoundException>(() => EndAuctionAsync(fixture, action));
+
+        await fixture.AssertNoMoneyMovedOrPublished();
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("close")]
+    public async Task EndAuction_WhenNotSeller_ThrowsForbidden(string action)
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+        AddBid(auction, BuyerId, 200);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => EndAuctionAsync(fixture, action, OtherUserId));
+
+        Assert.False(auction.Cancellation);
+        Assert.False(auction.EarlyCompletion);
+        Assert.Null(auction.SettledAt);
+        await fixture.AssertNoMoneyMovedOrPublished();
+    }
+
+    [Theory]
+    [InlineData("cancel", "upcoming")]
+    [InlineData("cancel", "ended")]
+    [InlineData("cancel", "cancelled")]
+    [InlineData("cancel", "closed")]
+    [InlineData("close", "upcoming")]
+    [InlineData("close", "ended")]
+    [InlineData("close", "cancelled")]
+    [InlineData("close", "closed")]
+    public async Task EndAuction_WhenNotActive_ThrowsConflict(string action, string state)
+    {
+        var fixture = new Fixture();
+        var auction = fixture.AddActiveAuction();
+        AddBid(auction, BuyerId, 200);
+        SetState(auction, state);
+        var cancelled = auction.Cancellation;
+        var closedEarly = auction.EarlyCompletion;
+        var settledAt = auction.SettledAt;
+
+        await Assert.ThrowsAsync<ConflictException>(() => EndAuctionAsync(fixture, action));
+
+        Assert.Equal(cancelled, auction.Cancellation);
+        Assert.Equal(closedEarly, auction.EarlyCompletion);
+        Assert.Equal(settledAt, auction.SettledAt);
+        await fixture.AssertNoMoneyMovedOrPublished();
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("close")]
+    public async Task EndAuction_LocksBeforeLoading(string action)
+    {
+        var fixture = new Fixture();
+        fixture.AddActiveAuction();
+
+        await EndAuctionAsync(fixture, action);
+
+        Received.InOrder(() =>
+        {
+            fixture.AuctionRepository.LockAsync(AuctionId, Arg.Any<CancellationToken>());
+            fixture.AuctionRepository.GetByIdAsync(AuctionId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("close")]
+    public async Task EndAuction_WhenSaveFails_PublishesNoEvent(string action)
+    {
+        var fixture = new Fixture();
+        fixture.AddActiveAuction();
+        fixture.FailFirstSave();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EndAuctionAsync(fixture, action));
+
+        fixture.EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
+    }
+
+    private static Task EndAuctionAsync(Fixture fixture, string action, long userId = SellerId) =>
+        action == "cancel"
+            ? fixture.Service.TerminateAsync(userId, AuctionId, CancellationToken.None)
+            : fixture.Service.CloseEarlyAsync(userId, AuctionId, CancellationToken.None);
+
+    private static void SetState(Auction auction, string state)
+    {
+        switch (state)
+        {
+            case "upcoming":
+                auction.StartDate = Now.AddMinutes(1);
+                break;
+            case "ended":
+                auction.EndDate = Now;
+                break;
+            case "cancelled":
+                auction.Cancellation = true;
+                auction.SettledAt = Now.AddMinutes(-1);
+                break;
+            case "closed":
+                auction.EarlyCompletion = true;
+                auction.SettledAt = Now.AddMinutes(-1);
+                break;
+        }
+    }
+
+    private static void AddBid(Auction auction, long? buyerId, decimal amount) =>
+        auction.Bids.Add(new Bid
+        {
+            AuctionId = auction.AuctionId,
+            BuyerUserId = buyerId,
+            Amount = amount,
+            PlacedAt = Now.AddMinutes(-2),
+        });
+
     private static MemoryStream CreatePngStream(int length = 64)
     {
         var bytes = new byte[length];
@@ -886,6 +1252,59 @@ public sealed class AuctionServiceTests
         {
             AuctionRepository.GetByIdAsync(AuctionId, Arg.Any<CancellationToken>()).Returns(auction);
             return auction;
+        }
+
+        public Auction AddActiveAuction()
+        {
+            UserRepository
+                .TryAdjustFundsAsync(Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>())
+                .Returns(true);
+            return AddAuction(CreateStartedAuction());
+        }
+
+        public Auction AddExpiredAuction()
+        {
+            AuctionRepository
+                .GetExpiredOpenIdsAsync(Now, Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns([AuctionId]);
+            var auction = AddActiveAuction();
+            auction.EndDate = Now.AddMinutes(-1);
+            return auction;
+        }
+
+        public Auction AddSecondExpiredAuction()
+        {
+            var auction = CreateStartedAuction();
+            auction.AuctionId = SecondAuctionId;
+            auction.EndDate = Now.AddMinutes(-1);
+            AuctionRepository
+                .GetExpiredOpenIdsAsync(Now, Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns([AuctionId, SecondAuctionId]);
+            AuctionRepository.GetByIdAsync(SecondAuctionId, Arg.Any<CancellationToken>()).Returns(auction);
+            return auction;
+        }
+
+        public void FailFirstSave()
+        {
+            var alreadyFailed = false;
+            UnitOfWork
+                .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+                .Returns(async call =>
+                {
+                    await call.Arg<Func<CancellationToken, Task>>()(call.Arg<CancellationToken>());
+                    if (alreadyFailed)
+                        return;
+
+                    alreadyFailed = true;
+                    throw new InvalidOperationException("Save failed.");
+                });
+        }
+
+        public async Task AssertNoMoneyMovedOrPublished()
+        {
+            await UserRepository.DidNotReceive().TryAdjustFundsAsync(
+                Arg.Any<long>(), Arg.Any<decimal>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>());
+            EventStream.DidNotReceive().Publish(Arg.Any<string>(), Arg.Any<long>());
         }
 
         public async Task AssertNothingChanged()

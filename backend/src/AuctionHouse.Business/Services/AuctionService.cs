@@ -123,11 +123,33 @@ public sealed class AuctionService : IAuctionService
         _eventStream.Publish(AuctionEvents.Deleted, auctionId);
     }
 
-    public Task TerminateAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task TerminateAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken)
+    {
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var auction = await LockActiveAuctionAsync(sellerUserId, auctionId, ct);
+            await RefundLeaderAsync(auction, ct);
 
-    public Task CloseEarlyAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+            auction.Cancellation = true;
+            auction.SettledAt = _timeProvider.GetUtcNow().UtcDateTime;
+        }, cancellationToken);
+
+        _eventStream.Publish(AuctionEvents.Cancelled, auctionId);
+    }
+
+    public async Task CloseEarlyAsync(long sellerUserId, long auctionId, CancellationToken cancellationToken)
+    {
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var auction = await LockActiveAuctionAsync(sellerUserId, auctionId, ct);
+            await PayOutWinnerAsync(auction, ct);
+
+            auction.EarlyCompletion = true;
+            auction.SettledAt = _timeProvider.GetUtcNow().UtcDateTime;
+        }, cancellationToken);
+
+        _eventStream.Publish(AuctionEvents.Closed, auctionId);
+    }
 
     public Task<IReadOnlyList<Auction>> GetBySellerAsync(long sellerUserId, CancellationToken cancellationToken) =>
         _auctionRepository.GetBySellerAsync(sellerUserId, cancellationToken);
@@ -221,9 +243,7 @@ public sealed class AuctionService : IAuctionService
         _mediaRepository.Delete(media);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Try to avoid leaving the object storage inconsistent state.
-        // Though if it is still interrupted in a non-controlled manner,
-        // the object storage can still be cleaned-up periodically by a job.
+        // The database row is already gone, so a cancelled request must not skip the blob delete.
         await _mediaStorage.DeleteAsync(media.BlobId, CancellationToken.None);
 
         _eventStream.Publish(AuctionEvents.Updated, auction.AuctionId);
@@ -241,53 +261,109 @@ public sealed class AuctionService : IAuctionService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var finalized = false;
-            await _unitOfWork.ExecuteInTransactionAsync(async ct =>
-            {
-                var auction = await _auctionRepository.GetByIdAsync(auctionId, ct);
-                if (auction is null
-                    || auction.SettledAt is not null
-                    || auction.Cancellation
-                    || auction.EarlyCompletion
-                    || auction.EndDate > now)
-                    return;
-
-                if (auction.Leader is { } leader)
-                {
-                    var reserved = AuctionFinancialRules.ReservedAmount(leader.Amount);
-                    var sellerDeleted = auction.SellerUserId is null;
-
-                    if (leader.BuyerUserId is { } buyerUserId
-                        && !await _userRepository.TryAdjustFundsAsync(
-                            buyerUserId,
-                            sellerDeleted ? reserved : 0,
-                            -reserved,
-                            ct))
-                    {
-                        if (await _userRepository.GetByIdAsync(buyerUserId, ct) is null)
-                            throw new InvalidOperationException(
-                                $"Winning bidder {buyerUserId} for auction {auctionId} was not found.");
-                        throw new InvalidOperationException(
-                            $"Winning bidder {buyerUserId} for auction {auctionId} has insufficient held funds.");
-                    }
-
-                    if (auction.SellerUserId is { } sellerUserId
-                        && !await _userRepository.TryAdjustFundsAsync(
-                            sellerUserId,
-                            leader.Amount,
-                            0,
-                            ct))
-                        throw new InvalidOperationException(
-                            $"Seller {sellerUserId} for auction {auctionId} could not be credited.");
-                }
-
-                auction.SettledAt = now;
-                finalized = true;
-            }, cancellationToken);
-
-            if (finalized)
+            if (await TryFinalizeAsync(auctionId, now, cancellationToken))
                 _eventStream.Publish(AuctionEvents.Closed, auctionId);
         }
+    }
+
+    private async Task<bool> TryFinalizeAsync(long auctionId, DateTime now, CancellationToken cancellationToken)
+    {
+        var finalized = false;
+        try
+        {
+            await _unitOfWork.ExecuteInTransactionAsync(
+                async ct => finalized = await SettleIfExpiredAsync(auctionId, now, ct),
+                cancellationToken);
+            return finalized;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(exception, "Could not finalize auction {AuctionId}.", auctionId);
+            // The failed entities stay tracked, so the next auction's save would retry them.
+            _unitOfWork.ClearChanges();
+            return false;
+        }
+    }
+
+    private async Task<bool> SettleIfExpiredAsync(long auctionId, DateTime now, CancellationToken cancellationToken)
+    {
+        // Locked before loading so this can't act on a stale, unsettled copy.
+        await _auctionRepository.LockAsync(auctionId, cancellationToken);
+        var auction = await _auctionRepository.GetByIdAsync(auctionId, cancellationToken);
+        if (auction is null
+            || auction.SettledAt is not null
+            || auction.Cancellation
+            || auction.EarlyCompletion
+            || auction.EndDate > now)
+            return false;
+
+        await PayOutWinnerAsync(auction, cancellationToken);
+
+        auction.SettledAt = now;
+        return true;
+    }
+
+    private async Task<Auction> LockActiveAuctionAsync(
+        long sellerUserId,
+        long auctionId,
+        CancellationToken cancellationToken)
+    {
+        await _auctionRepository.LockAsync(auctionId, cancellationToken);
+        var auction = await _auctionRepository.GetByIdAsync(auctionId, cancellationToken)
+            ?? throw new NotFoundException("Auction not found.");
+        if (auction.SellerUserId != sellerUserId)
+            throw new UnauthorizedAccessException("Only the seller can change this auction.");
+
+        // Read after the lock because the wait can outlast the auction's end time.
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (auction.GetStatus(now) != AuctionStatus.Active)
+            throw new ConflictException("Only active auctions can be closed or cancelled.");
+        return auction;
+    }
+
+    private async Task RefundLeaderAsync(Auction auction, CancellationToken cancellationToken)
+    {
+        var leader = auction.Leader;
+        if (leader?.BuyerUserId is not { } buyerUserId)
+            return;
+
+        var reserved = AuctionFinancialRules.ReservedAmount(leader.Amount);
+        if (!await _userRepository.TryAdjustFundsAsync(buyerUserId, reserved, -reserved, cancellationToken))
+            throw new InvalidOperationException(
+                $"Leading bidder {buyerUserId} for auction {auction.AuctionId} could not be refunded.");
+    }
+
+    private async Task PayOutWinnerAsync(Auction auction, CancellationToken cancellationToken)
+    {
+        if (auction.Leader is not { } leader)
+            return;
+
+        var auctionId = auction.AuctionId;
+        var reserved = AuctionFinancialRules.ReservedAmount(leader.Amount);
+        var sellerDeleted = auction.SellerUserId is null;
+
+        if (leader.BuyerUserId is { } buyerUserId
+            && !await _userRepository.TryAdjustFundsAsync(
+                buyerUserId,
+                sellerDeleted ? reserved : 0,
+                -reserved,
+                cancellationToken))
+        {
+            if (await _userRepository.GetByIdAsync(buyerUserId, cancellationToken) is null)
+                throw new InvalidOperationException(
+                    $"Winning bidder {buyerUserId} for auction {auctionId} was not found.");
+            throw new InvalidOperationException(
+                $"Winning bidder {buyerUserId} for auction {auctionId} has insufficient held funds.");
+        }
+
+        if (auction.SellerUserId is { } sellerUserId
+            && !await _userRepository.TryAdjustFundsAsync(
+                sellerUserId,
+                leader.Amount,
+                0,
+                cancellationToken))
+            throw new InvalidOperationException(
+                $"Seller {sellerUserId} for auction {auctionId} could not be credited.");
     }
 
     private async Task<Auction> GetEditableAsync(
@@ -333,12 +409,10 @@ public sealed class AuctionService : IAuctionService
 
     private const int MaxImageBytes = 5 * 1024 * 1024;
 
-    // PNG files start with this 8-byte signature. MediaStorage stores and serves every blob as
-    // image/png, so uploads are limited to PNG to keep the stored content type honest.
+    // MediaStorage stores every blob as image/png, so uploads are limited to real PNG files.
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    // Enforces the PNG-only, 5 MB limit and leaves the stream rewound so SaveAsync reads from the start.
-    // Expects a seekable stream (ASP.NET's IFormFile.OpenReadStream returns one).
+    // The stream must be seekable because it is rewound here so SaveAsync reads from the start.
     private static async Task ValidateImageAsync(Stream image, CancellationToken cancellationToken)
     {
         if (!image.CanSeek)
