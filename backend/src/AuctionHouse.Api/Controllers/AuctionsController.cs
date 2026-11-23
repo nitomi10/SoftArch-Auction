@@ -148,13 +148,13 @@ public sealed class AuctionsController(
     [HttpPost("ai-suggestions")]
     [Authorize]
     public async Task<ActionResult<ListingSuggestionDto>> Suggest(
-        [FromForm] List<IFormFile> files,
+        [FromForm] List<IFormFile>? files,
         [FromServices] IAiDescriptionGenerator? generator,
         CancellationToken cancellationToken)
     {
         if (generator is null)
             return Problem("AI suggestions are not configured.", statusCode: StatusCodes.Status501NotImplemented);
-        if (files.Count == 0)
+        if (files is null || files.Count == 0)
             return Problem("Add at least one photo.", statusCode: StatusCodes.Status422UnprocessableEntity);
 
         await using var image = files[0].OpenReadStream();
