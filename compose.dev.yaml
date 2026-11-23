@@ -30,12 +30,36 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
+      enable-static-serving:
+        condition: service_completed_successfully
+  enable-static-serving:
+    # Run-to-completion: enable website (static) serving on the bucket, then exit.
+    # Shares objectstorage's network namespace and metadata volume so the Garage
+    # CLI reaches the node over local RPC, exactly as the old exec-based script did.
+    image: dxflrs/garage:v2.5.0
+    restart: on-failure
+    network_mode: service:objectstorage
+    entrypoint: ["/garage"]
+    command: ["bucket", "website", "--allow", "auctionhouse"]
+    environment:
+    - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET}
+    volumes:
+    - ./garage.toml:/etc/garage.toml:ro
+    - objectstorage_meta:/var/lib/garage/meta
+    depends_on:
+      objectstorage:
+        condition: service_started
   migrator:
     image: auctionhouse-backend:dev
     restart: "no"
     # Reuse the dev image and the bind-mounted source so new migrations apply
     # without rebuilding any image. dotnet-ef is baked into Dockerfile.dev.
-    entrypoint: dotnet ef database update --project /src/src/AuctionHouse.Data --startup-project /src/src/AuctionHouse.Api
+    # The bind mount shadows the image's restore, so restore against the mounted
+    # source first to generate obj/project.assets.json before running migrations.
+    entrypoint: >-
+      sh -c "dotnet restore /src/src/AuctionHouse.Api/AuctionHouse.Api.csproj
+      && dotnet ef database update
+      --project /src/src/AuctionHouse.Data --startup-project /src/src/AuctionHouse.Api"
     environment:
     - ConnectionStrings__AuctionHouse=Host=database;Port=5432;Database=auctionhouse;Username=postgres;Password=${POSTGRES_PASSWORD}
     volumes:
