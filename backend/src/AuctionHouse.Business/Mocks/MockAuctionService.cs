@@ -26,6 +26,7 @@ public sealed class MockAuctionService(
             var auctions = state.Auctions.Where(auction =>
                 (auction.Title.Contains(text, StringComparison.OrdinalIgnoreCase)
                  || auction.Description.Contains(text, StringComparison.OrdinalIgnoreCase)
+                 || (auction.Seller?.FullName.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false)
                  || auction.AuctionTags.Any(at => at.Tag.Name.Contains(text, StringComparison.OrdinalIgnoreCase)))
                 && auction.CurrentPrice >= (query.MinPrice ?? decimal.MinValue)
                 && auction.CurrentPrice <= (query.MaxPrice ?? decimal.MaxValue)

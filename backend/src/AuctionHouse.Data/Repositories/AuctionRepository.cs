@@ -42,6 +42,7 @@ public sealed class AuctionRepository : IAuctionRepository
             query = query.Where(auction =>
                 auction.Title.ToLower().Contains(q)
                 || auction.Description.ToLower().Contains(q)
+                || (auction.Seller != null && auction.Seller.FullName.ToLower().Contains(q))
                 || auction.AuctionTags.Any(at => at.Tag.NormalizedName.Contains(tagText)));
         }
 
