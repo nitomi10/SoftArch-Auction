@@ -1,0 +1,72 @@
+@startuml
+autonumber
+
+actor "Seller" as seller
+participant "Web Client" as client
+participant "AuctionsController" as controller
+participant "AuctionClosingWorker" as worker
+participant "AuctionService" as service
+participant "AuctionRepository" as auctions
+participant "UserRepository" as users
+participant "UnitOfWork" as uow
+database "Database" as db
+participant "Auction Event Stream" as events
+
+note over seller, service
+  Normal settlement assumes the seller and winning bidder still have accounts.
+  An auction without bids closes without moving money.
+end note
+
+alt Seller closes an active auction early
+  seller -> client: Select "Close auction"
+  client -> controller: POST /api/auctions/{id}/close
+  controller -> service: CloseEarlyAsync(sellerId, auctionId)
+else Auction reaches its end time
+  worker -> service: FinalizeExpiredAuctionsAsync()
+  service -> auctions: GetExpiredOpenIdsAsync(now, batchSize)
+  auctions -> db: Find expired, unsettled auctions
+  db --> auctions: Auction IDs
+  auctions --> service: Auction IDs
+  note right of service: Finalize each candidate in its own transaction
+end
+
+service -> uow: ExecuteInTransactionAsync
+uow -> db: Begin transaction
+service -> auctions: LockAsync(auctionId)
+auctions -> db: SELECT ... FOR UPDATE
+db --> auctions: Lock acquired
+service -> auctions: GetByIdAsync(auctionId)
+auctions -> db: Load auction, bids, and bidder accounts
+db --> auctions: Auction and bids
+auctions --> service: Auction and current leader
+
+note over service, auctions
+  Recheck under the lock: active for seller close;
+  still expired and unsettled for scheduled close.
+end note
+
+alt Auction has a winner
+  service -> users: TryAdjustFundsAsync(winnerId, 0, -reservedAmount)
+  users -> db: Deduct bid and buyer fee from winner's hold
+  db --> users: Updated
+  service -> users: TryAdjustFundsAsync(sellerId, winningBid, 0)
+  users -> db: Credit seller with winning bid
+  db --> users: Updated
+else Auction has no bids
+  note over service, users: No balance changes
+end
+
+service -> service: Set SettledAt;\nset EarlyCompletion for seller close
+uow -> db: Save changes
+db --> uow: Saved
+uow -> db: Commit transaction
+db --> uow: Committed
+uow --> service: Completed
+service -> events: Publish auction.closed
+
+opt Seller initiated the close
+  service --> controller: Completed
+  controller --> client: 204 No Content
+end
+
+@enduml

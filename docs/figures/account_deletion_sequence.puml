@@ -1,0 +1,88 @@
+@startuml
+autonumber
+
+actor "User" as user
+participant "Web Client" as client
+participant "MeController" as controller
+participant "UserService" as userService
+participant "AuctionService" as auctionService
+participant "AuctionRepository" as auctions
+participant "UserRepository" as users
+participant "ASP.NET Identity" as identity
+participant "UnitOfWork" as uow
+database "Database" as db
+participant "Auction Event Stream" as events
+
+note over user, auctionService
+  Deletion is blocked if the user has any bid on an active auction.
+  Upcoming seller auctions are deleted; active seller auctions are cancelled.
+end note
+
+user -> client: Confirm account deletion
+client -> controller: DELETE /api/users/me
+controller -> userService: DeleteUserAsync(userId)
+userService -> users: GetByIdAsync(userId)
+users -> db: Load account
+db --> users: Account
+users --> userService: Account
+
+userService -> uow: ExecuteInTransactionAsync
+uow -> db: Begin transaction
+userService -> auctionService: PrepareForUserDeletionAsync(userId)
+auctionService -> auctions: GetByBidderAsync(userId)
+auctions -> db: Load auctions the user bid on
+db --> auctions: Auctions and bids
+auctions --> auctionService: Bidder auctions
+
+alt User has a bid on an active auction
+  auctionService --> userService: ConflictException
+  uow -> db: Dispose uncommitted transaction (rollback)
+  userService --> controller: ConflictException
+  controller --> client: 409 Conflict
+else No active bids
+  auctionService -> auctions: GetBySellerAsync(userId)
+  auctions -> db: Load seller auctions and bids
+  db --> auctions: Auctions and bids
+  auctions --> auctionService: Seller auctions
+
+  loop Each seller auction
+    alt Auction is upcoming
+      auctionService -> auctions: Delete(auction)
+    else Auction is active and has a leader
+      auctionService -> users: TryAdjustFundsAsync(leaderId,\nreservedAmount, -reservedAmount)
+      users -> db: Release leader's held bid and fee
+      db --> users: Updated
+      auctionService -> auctions: Update auction as cancelled
+    else Auction is active with no bids
+      auctionService -> auctions: Update auction as cancelled
+    else Auction is already closed
+      note over auctionService: Leave unchanged
+    end
+  end
+
+  opt Any upcoming seller auctions were deleted
+    auctionService -> events: Publish auction.deleted
+  end
+  opt Any active seller auctions were cancelled
+    auctionService -> events: Publish auction.cancelled
+  end
+
+  note over auctionService, events
+    These in-process events are published before the account deletion
+    and before the database transaction commits.
+  end note
+
+  userService -> identity: DeleteAsync(account)
+  identity --> userService: Success
+  userService --> uow: Operation complete
+  uow -> db: Save changes and set historical user references to null
+  db --> uow: Saved
+  uow -> db: Commit transaction
+  db --> uow: Committed
+  uow --> userService: Completed
+  userService --> controller: Deletion complete
+  controller -> controller: Sign out and clear auth cookie
+  controller --> client: 204 No Content
+end
+
+@enduml

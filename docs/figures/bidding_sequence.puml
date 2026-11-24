@@ -1,0 +1,48 @@
+@startuml
+autonumber
+
+actor "Buyer" as buyer
+participant "Web Client" as client
+participant "Auction API" as api
+participant "Bid Service" as service
+participant "UserRepository" as users
+participant "AuctionRepository" as auctions
+participant "BidRepository" as bids
+participant "UnitOfWork" as uow
+database "Database" as db
+participant "Auction Event Stream" as events
+
+note over buyer, api
+  Assume the buyer is signed in and the bid passes validation.
+end note
+
+buyer -> client: Submit bid
+client -> api: POST /api/auctions/{id}/bids
+api -> service: PlaceBid(buyerId, auctionId, amount)
+
+service -> users: GetByIdAsync(buyerId)
+users -> db: Load buyer
+db --> users: Buyer and balance
+users --> service: Buyer
+
+service -> auctions: GetByIdAsync(auctionId)
+auctions -> db: Load auction, bids, and leading buyer
+db --> auctions: Auction and bid history
+auctions --> service: Auction and current leader
+
+service -> service: Validate bid; calculate bid + buyer fee
+service -> users: Stage buyer balance deduction and hold increase
+opt Previous leader still has an account
+  service -> users: Stage release of previous leader's hold
+end
+service -> bids: Add bid
+service -> events: Publish bid.placed
+service -> uow: SaveChangesAsync()
+uow -> db: Persist bid and balance changes
+db --> uow: Saved
+uow --> service: Complete
+service --> api: Created bid
+api --> client: 201 Created
+client --> buyer: Show updated bid
+
+@enduml
