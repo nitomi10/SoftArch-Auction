@@ -1,8 +1,28 @@
-# Architecture
+# Documentation
 
-## Data Model -- Simplified
+## Table of Contents
 
-### Tables
+1. Table of Contents
+1. Data Model
+1. UI Design
+  1. Sitemap
+1. Architecture
+  1. Overview
+  1. Database
+  1. Backend
+    1. Data Access Layer
+    1. Business Logic Layer
+    1. Presentation Layer
+  1. Frontend
+1. Deployment Guide
+1. Tools
+1. Summary
+1. Future Work
+1. References
+
+## Data Model
+
+#### Tables
 
 User
 - user_id (PK)
@@ -58,7 +78,7 @@ are removed, active seller auctions are cancelled and their leader's hold is rel
 blocked while the user has any bid on an active auction. These changes and the account deletion run
 in one database transaction.
 
-### Scenario1: userA places a bid on auctionX of userB for 1000 HUF (c: commission)
+#### Scenario1: userA places a bid on auctionX of userB for 1000 HUF (c: commission)
 
 ```diff
   auction(auction_id=x, seller_user_id=b)
@@ -68,7 +88,7 @@ in one database transaction.
 + bid(bid_id=1,buyer_user_id=a,auction_id=x,amount=1000,placed_at=now)
 ```
 
-### Scenario2: userA deposits 1000 HUF
+#### Scenario2: userA deposits 1000 HUF
 
 ```diff
 - user(user_id=a, balance=1500, hold=500)
@@ -76,7 +96,7 @@ in one database transaction.
 + external_payment(payment_id=1, user_id=a, type=DEPOSIT, amount=1000, created_at=now)
 ```
 
-### Scenario3: userA wins auctionX of userB with early completion for 1000 HUF (c: commission)
+#### Scenario3: userA wins auctionX of userB with early completion for 1000 HUF (c: commission)
 
 ```diff
 - auction(auction_id=x, seller_user_id=b, early_completion=false)
@@ -88,7 +108,86 @@ in one database transaction.
   bid(bid_id=1,buyer_user_id=a,auction_id=x,amount=1000)
 ```
 
-## Backend layers
+## Sitemap & Page Design
+
+- Header
+    - Website name and logo
+    - User
+        - Name
+        - Balance
+    - Navigation
+- Home page
+    - Show X auctions per page, sorted by a selected criterion
+    - Login option; when logged in, show the username, account details, and profile
+    - Search and filters
+    - Auction card
+        - Name
+        - Seller
+        - Current bid
+        - Timing
+            - If the auction has started, show its end time or time remaining
+            - If it has not started, show its start time
+        - One image
+        - Three-line description
+        - A few tags
+- Auction details page
+    - For all users
+        - Summary layout similar to the home page
+        - Full description
+        - All tags
+        - Multiple images
+        - Current bid
+        - Several similar auctions based on tags
+        - Auction bid history (?)
+    - For buyers
+        - Bid button
+    - For sellers
+        - Edit controls (only before the auction starts; alternatively, use a separate page)
+        - Cancel auction
+        - Close auction
+        - Delete button
+- Auction editor
+    - Price / bid increment
+    - Name
+    - Description (AI generation button)
+    - Image list with delete buttons
+    - Start and end times
+- New auction page
+    - Same fields as the editor, but creates a new auction
+- Auctions page (read-only)
+    - Sorting control
+    - My auctions
+        - Name and image
+        - End time
+        - Current bid
+        - "Create new auction" button at the top of the list
+    - Auctions I've bid on
+        - Name, image, and seller
+        - End time
+        - Current bid
+        - Indicator showing whether my bid is the highest
+- User profile editing page
+    - Name
+    - Email
+    - Password
+    - Delete account
+- Finance
+    - Current balance
+    - Top up and withdraw
+    - Transaction list
+- Login page
+    - Email
+    - Password
+- Registration page
+    - Name
+    - Email
+    - Password
+
+## Architecture
+
+### Database
+
+### Backend
 
 The backend follows a three-layer architecture. The API references Business and Data, and Data
 references Business. Controllers call business service interfaces, and services return DTOs,
@@ -107,7 +206,7 @@ storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IB
 `AuctionHouse.Api/Mocks`. At startup it seeds the accounts `buyer@example.com` and
 `seller@example.com` (password `Mock-Password-1`). Data is lost on restart.
 
-### Data Access Layer
+#### Data Access Layer
 
 Relational persistence with PostgreSQL via Entity Framework Core. `ApplicationDbContext` derives
 from `IdentityUserContext<ApplicationUser, long>`, so Identity's role tables are not mapped
@@ -132,7 +231,7 @@ HttpOnly, Secure, SameSite=Lax, 14-day sliding expiry) and no roles. Passwords f
 default rules with a minimum length of 12: at least one lowercase letter, uppercase letter, digit and
 symbol. The frontend's registration and profile forms check the same rules (`features/auth/schemas.ts`).
 
-### Business Logic Layer
+#### Business Logic Layer
 
 Core business operations (auction lifecycle, bidding increments, hold reservations, and settlement)
 are managed by services implementing:
@@ -159,13 +258,13 @@ turn bugs into 404 or 409 responses.
 Implementation status: the mock services implement the whole API. The database-backed
 `AuctionService` and `BidService` remain stubs; `UserService` implements profile, deletion, balance
 and transaction operations, using the implemented repositories.
-### API specification
+#### API specification
 
 Base path: `/api`. In development the Vite dev server proxies `/api` to `http://localhost:8080`.
 Requests carry the session cookie (`credentials: include`). IDs are 64-bit integers, dates are
 ISO 8601 UTC instants, and money is whole HUF. Lists are bare arrays. Errors are problem details.
 
-#### Models and DTOs
+##### Models and DTOs
 
 The TypeScript types are in `frontend/src/api/types.ts`; the C# records in `AuctionHouse.Business.Dtos`
 serialize to the same camelCase shapes.
@@ -220,7 +319,7 @@ Filters = {                                                             // Aucti
 }
 ```
 
-#### Endpoints
+##### Endpoints
 
 **Authentication (`/api/auth`)**
 
@@ -270,7 +369,7 @@ Server-Sent Event names: `auction.created`, `auction.updated`, `auction.deleted`
 in-process only, so with several backend instances each client only sees events from its own
 instance.
 
-## Presentation Layer
+#### Presentation Layer
 
 React SPA with TypeScript, Mantine UI components, TanStack Query, and React Router.
 State, data fetching, mutations, and optimistic updates reside in `frontend/src/api`:
@@ -283,3 +382,39 @@ length and titles of at most 120 characters).
 
 `frontend/tests/live.test.ts` drives every endpoint and both event streams through the frontend's
 own client against a running backend; see the README for how to run it.
+
+### Frontend
+
+TODO
+
+## Deployment Guide
+
+From the beginning, it was a core requirement to design and implement the web application in a way that it can be seamlessly deployed on any containerization platform. For this reason, there are no other constraints on the runtime.
+
+System requirements:
+
+- Docker Engine 29.10.0 with Docker Client & Docker Compose
+- CPU: >= 2 cores
+- RAM: >= 256 MB
+- Disk: >= 1200 MB
+
+## Tools
+
+TODO: elaborate on tool usage scenarios (brief use cases)
+- Visual Studio: ...
+- Visual Studio Code: ...
+- Docker: ...
+- Plant UML: ...
+- GitHub: ...
+
+## Summary
+
+TODO
+
+## Future Work
+
+TODO (mention things like performance/engineering-enhancements (improved scalability, decoupled layers, better separation of concerns with microservices), and business features (integration with real payment processors, ledger, ML-based content policy auditing))
+
+## References
+
+TODO (maybe include the relevant sources from [references](/docs/references.md), but cross check it with actual dependencies of the backend's [Api](/backend/src/AuctionHouse.Api/AuctionHouse.Api.csproj), [Business](/backend/src/AuctionHouse.Business/AuctionHouse.Business.csproj), [Data](/backend/src/AuctionHouse.Data/AuctionHouse.Data.csproj) and the [frontend](/frontend/package.json))
