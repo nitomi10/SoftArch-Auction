@@ -19,7 +19,7 @@ const transferSchema = (available: number) =>
     .object({
       type: z.enum(["deposits", "withdrawals"]),
       amount: z
-        .number({ error: "Enter an amount." })
+        .number({ error: "Input is not recognized as a number. Please only use digits (0-9) in the input." })
         .int("Use a whole HUF amount.")
         .min(1, "Enter at least 1 HUF.")
         .max(MONEY_MAX, "That amount is too large."),
