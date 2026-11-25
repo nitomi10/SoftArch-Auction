@@ -4,6 +4,10 @@
 
 1. Table of Contents
 1. Data Model
+  1. Conceptual Entities
+  1. Entity-Relation Diagram
+  1. Entity and Schema Mapping
+  1. Lifecycle and Transaction Scenarios
 1. UI Design
   1. Sitemap
 1. Architecture
@@ -22,54 +26,154 @@
 
 ## Data Model
 
-#### Tables
+### Conceptual Entities
 
 User
 - user_id (PK)
 - fullname
-- email
+- email (unique)
 - password_hash
-- balance
-- hold
+- balance (non-negative)
+- hold (non-negative)
 
 Auction
 - auction_id (PK)
-- seller_user_id (nullable FK, SET NULL when the seller is deleted)
+- seller_user_id (nullable FK -> User, SET NULL when the seller is deleted)
 - title
 - description
 - start_date
-- end_date
-- starting_price
-- min_increment
+- end_date (must be after start_date)
+- starting_price (non-negative)
+- min_increment (positive)
 - cancellation
 - early_completion
+- settled_at (nullable timestamp, concurrency token)
 
 Media
 - media_id (PK)
-- auction_id (FK)
-- blob_id  # direct access from S3/Garage/MinIO
+- auction_id (FK -> Auction, CASCADE on delete)
+- blob_id  # identifier of the concrete media file in the object storage
 
 Tag
 - tag_id (PK)
-- name (unique)
+- name
+- normalized_name (unique)
 
 AuctionTag
-- auction_id (PK, FK)
-- tag_id (PK, FK)
+- auction_id (PK, FK -> Auction, CASCADE on delete)
+- tag_id (PK, FK -> Tag, CASCADE on delete)
 
 Bid
 - bid_id (PK)
-- buyer_user_id (nullable FK, SET NULL when the buyer is deleted)
-- auction_id (FK)
-- amount
+- buyer_user_id (nullable FK -> User, SET NULL when the buyer is deleted)
+- auction_id (FK -> Auction, RESTRICT on delete)
+- amount (non-negative)
 - placed_at
 
 ExternalPayment
 - payment_id (PK)
-- user_id (nullable FK, SET NULL when the user is deleted)
-- type # DEPOSIT/WITHDRAWAL
-- amount
+- user_id (nullable FK -> User, SET NULL when the user is deleted)
+- type  # DEPOSIT / WITHDRAWAL
+- amount (positive)
 - created_at
+
+### Entity-Relation Diagram
+
+Generated with `erd` from [er_diagram.er](figures/er_diagram.er):
+
+![Entity-Relation Diagram](figures/er_diagram.png)
+
+### Entity and Schema Mapping
+
+The table below maps each conceptual entity to its .NET EF Core entity class in `AuctionHouse.Business.Entities` and its PostgreSQL table configured in `AuctionHouse.Data.Configurations`:
+
+| Conceptual Entity | .NET EF Core Entity Class | PostgreSQL Table |
+|---|---|---|
+| `User` | `ApplicationUser` | `users` |
+| `Auction` | `Auction` | `auctions` |
+| `Media` | `Media` | `media` |
+| `Tag` | `Tag` | `tags` |
+| `AuctionTag` | `AuctionTag` | `auction_tags` |
+| `Bid` | `Bid` | `bids` |
+| `ExternalPayment` | `ExternalPayment` | `external_payments` |
+
+Because `ApplicationDbContext` derives from `IdentityUserContext<ApplicationUser, long>`, ASP.NET Core Identity also maps three auxiliary tables in PostgreSQL without custom domain entities (`AspNetUserClaims` for `IdentityUserClaim<long>`, `AspNetUserLogins` for `IdentityUserLogin<long>`, and `AspNetUserTokens` for `IdentityUserToken<long>`). Role tables (`AspNetRoles`, `AspNetRoleClaims`, `AspNetUserRoles`) are omitted.
+
+#### `User` -> `ApplicationUser` -> `users`
+
+| Conceptual Field | .NET EF Core Property (`ApplicationUser`) | PostgreSQL Column (`users`) | Type & Constraints |
+|---|---|---|---|
+| `user_id` | `Id` *(inherited from `IdentityUser<long>`)* | `user_id` | `bigint`, PK, identity |
+| `fullname` | `FullName` | `fullname` | `character varying(200)`, NOT NULL |
+| `email` | `Email` *(inherited)* | `email` | `character varying(320)`, NOT NULL, unique index |
+| `password_hash` | `PasswordHash` *(inherited)* | `password_hash` | `text`, NOT NULL |
+| `balance` | `Balance` | `balance` | `numeric(18,2)`, NOT NULL, `CHECK ("balance" >= 0)` |
+| `hold` | `Hold` | `hold` | `numeric(18,2)`, NOT NULL, `CHECK ("hold" >= 0)` |
+
+In addition to the conceptual domain fields above, `ApplicationUser` inherits ASP.NET Core Identity columns that remain mapped in `users` with their default property/column names: `UserName` (`character varying(256)`), `NormalizedUserName` (`character varying(256)`, unique index `UserNameIndex`), `NormalizedEmail` (`character varying(256)`, index `EmailIndex`), `EmailConfirmed` (`boolean`, NOT NULL), `SecurityStamp` (`text`), `ConcurrencyStamp` (`text`, concurrency token), `PhoneNumber` (`text`), `PhoneNumberConfirmed` (`boolean`, NOT NULL), `TwoFactorEnabled` (`boolean`, NOT NULL), `LockoutEnd` (`timestamp with time zone`), `LockoutEnabled` (`boolean`, NOT NULL), and `AccessFailedCount` (`integer`, NOT NULL).
+
+#### `Auction` -> `Auction` -> `auctions`
+
+| Conceptual Field | .NET EF Core Property (`Auction`) | PostgreSQL Column (`auctions`) | Type & Constraints |
+|---|---|---|---|
+| `auction_id` | `AuctionId` | `auction_id` | `bigint`, PK, identity |
+| `seller_user_id` | `SellerUserId` | `seller_user_id` | `bigint`, nullable, FK -> `users(user_id)` (`ON DELETE SET NULL`), indexed |
+| `title` | `Title` | `title` | `character varying(200)`, NOT NULL |
+| `description` | `Description` | `description` | `text`, NOT NULL |
+| `start_date` | `StartDate` | `start_date` | `timestamp with time zone`, NOT NULL, indexed |
+| `end_date` | `EndDate` | `end_date` | `timestamp with time zone`, NOT NULL, indexed, `CHECK ("end_date" > "start_date")` |
+| `starting_price` | `StartingPrice` | `starting_price` | `numeric(18,2)`, NOT NULL, `CHECK ("starting_price" >= 0)` |
+| `min_increment` | `MinIncrement` | `min_increment` | `numeric(18,2)`, NOT NULL, `CHECK ("min_increment" > 0)` |
+| `cancellation` | `Cancellation` | `cancellation` | `boolean`, NOT NULL |
+| `early_completion` | `EarlyCompletion` | `early_completion` | `boolean`, NOT NULL |
+| `settled_at` | `SettledAt` | `settled_at` | `timestamp with time zone`, nullable, concurrency token |
+
+*(Computed/unmapped members on `Auction`: `Leader`, `CurrentPrice`, and `GetStatus(DateTime)`.)*
+
+#### `Media` -> `Media` -> `media`
+
+| Conceptual Field | .NET EF Core Property (`Media`) | PostgreSQL Column (`media`) | Type & Constraints |
+|---|---|---|---|
+| `media_id` | `MediaId` | `media_id` | `bigint`, PK, identity |
+| `auction_id` | `AuctionId` | `auction_id` | `bigint`, NOT NULL, FK -> `auctions(auction_id)` (`ON DELETE CASCADE`), indexed |
+| `blob_id` | `BlobId` | `blob_id` | `text`, NOT NULL |
+
+#### `Tag` -> `Tag` -> `tags`
+
+| Conceptual Field | .NET EF Core Property (`Tag`) | PostgreSQL Column (`tags`) | Type & Constraints |
+|---|---|---|---|
+| `tag_id` | `TagId` | `tag_id` | `bigint`, PK, identity |
+| `name` | `Name` | `name` | `character varying(100)`, NOT NULL |
+| `normalized_name` | `NormalizedName` | `normalized_name` | `character varying(400)`, NOT NULL, unique index |
+
+#### `AuctionTag` -> `AuctionTag` -> `auction_tags`
+
+| Conceptual Field | .NET EF Core Property (`AuctionTag`) | PostgreSQL Column (`auction_tags`) | Type & Constraints |
+|---|---|---|---|
+| `auction_id` | `AuctionId` | `auction_id` | `bigint`, composite PK, FK -> `auctions(auction_id)` (`ON DELETE CASCADE`) |
+| `tag_id` | `TagId` | `tag_id` | `bigint`, composite PK, FK -> `tags(tag_id)` (`ON DELETE CASCADE`), indexed |
+
+#### `Bid` -> `Bid` -> `bids`
+
+| Conceptual Field | .NET EF Core Property (`Bid`) | PostgreSQL Column (`bids`) | Type & Constraints |
+|---|---|---|---|
+| `bid_id` | `BidId` | `bid_id` | `bigint`, PK, identity |
+| `buyer_user_id` | `BuyerUserId` | `buyer_user_id` | `bigint`, nullable, FK -> `users(user_id)` (`ON DELETE SET NULL`), indexed |
+| `auction_id` | `AuctionId` | `auction_id` | `bigint`, NOT NULL, FK -> `auctions(auction_id)` (`ON DELETE RESTRICT`), indexed |
+| `amount` | `Amount` | `amount` | `numeric(18,2)`, NOT NULL, `CHECK ("amount" >= 0)` |
+| `placed_at` | `PlacedAt` | `placed_at` | `timestamp with time zone`, NOT NULL |
+
+#### `ExternalPayment` -> `ExternalPayment` -> `external_payments`
+
+| Conceptual Field | .NET EF Core Property (`ExternalPayment`) | PostgreSQL Column (`external_payments`) | Type & Constraints |
+|---|---|---|---|
+| `payment_id` | `PaymentId` | `payment_id` | `bigint`, PK, identity |
+| `user_id` | `UserId` | `user_id` | `bigint`, nullable, FK -> `users(user_id)` (`ON DELETE SET NULL`), indexed |
+| `type` | `Type` (`ExternalPaymentType`) | `type` | `character varying(20)`, NOT NULL (`"DEPOSIT"` / `"WITHDRAWAL"`) |
+| `amount` | `Amount` | `amount` | `numeric(18,2)`, NOT NULL, `CHECK ("amount" > 0)` |
+| `created_at` | `CreatedAt` | `created_at` | `timestamp with time zone`, NOT NULL |
+
+### Lifecycle and Transaction Scenarios
 
 Deleting a user physically removes the Identity account. Auction seller, bid buyer and external
 payment user references use `ON DELETE SET NULL`, preserving historical auction, bid and payment
@@ -78,34 +182,34 @@ are removed, active seller auctions are cancelled and their leader's hold is rel
 blocked while the user has any bid on an active auction. These changes and the account deletion run
 in one database transaction.
 
-#### Scenario1: userA places a bid on auctionX of userB for 1000 HUF (c: commission)
+#### Scenario 1: `userA` places a bid on `auctionX` of `userB` for 1000 HUF (`c`: buyer fee / commission)
 
 ```diff
-  auction(auction_id=x, seller_user_id=b)
-- user(user_id=a, balance=1500, hold=500)
-+ user(user_id=a, balance=500-c, hold=1500+c)
-  user(user_id=b, balance=0, hold=1000)
-+ bid(bid_id=1,buyer_user_id=a,auction_id=x,amount=1000,placed_at=now)
+  auctions(auction_id=x, seller_user_id=b)
+- users(user_id=a, balance=1500, hold=500)
++ users(user_id=a, balance=500-c, hold=1500+c)
+  users(user_id=b, balance=0, hold=1000)
++ bids(bid_id=1, buyer_user_id=a, auction_id=x, amount=1000, placed_at=now)
 ```
 
-#### Scenario2: userA deposits 1000 HUF
+#### Scenario 2: `userA` deposits 1000 HUF
 
 ```diff
-- user(user_id=a, balance=1500, hold=500)
-+ user(user_id=a, balance=2500, hold=500)
-+ external_payment(payment_id=1, user_id=a, type=DEPOSIT, amount=1000, created_at=now)
+- users(user_id=a, balance=1500, hold=500)
++ users(user_id=a, balance=2500, hold=500)
++ external_payments(payment_id=1, user_id=a, type=DEPOSIT, amount=1000, created_at=now)
 ```
 
-#### Scenario3: userA wins auctionX of userB with early completion for 1000 HUF (c: commission)
+#### Scenario 3: `userA` wins `auctionX` of `userB` with early completion for 1000 HUF (`c`: buyer fee / commission)
 
 ```diff
-- auction(auction_id=x, seller_user_id=b, early_completion=false)
-+ auction(auction_id=x, seller_user_id=b, early_completion=true)
-- user(user_id=a, balance=500, hold=1500+c)
-+ user(user_id=a, balance=500, hold=500)
-- user(user_id=b, balance=0, hold=1000)
-+ user(user_id=b, balance=1000, hold=1000)
-  bid(bid_id=1,buyer_user_id=a,auction_id=x,amount=1000)
+- auctions(auction_id=x, seller_user_id=b, early_completion=false, settled_at=null)
++ auctions(auction_id=x, seller_user_id=b, early_completion=true, settled_at=now)
+- users(user_id=a, balance=500, hold=1500+c)
++ users(user_id=a, balance=500, hold=500)
+- users(user_id=b, balance=0, hold=1000)
++ users(user_id=b, balance=1000, hold=1000)
+  bids(bid_id=1, buyer_user_id=a, auction_id=x, amount=1000)
 ```
 
 ## Sitemap & Page Design
@@ -184,6 +288,14 @@ in one database transaction.
     - Password
 
 ## Architecture
+
+The web application follows a three-layer architecture. This means that it is decomposed into three separate layers: presentation, business logic, and data access.
+
+The Data Accesss Layer (DAL) is concerned with the persistence of data in the application, while the Business Logic Layer (BLL) is responsible for defining the entities of the domain and their relations in the system. Moreover, it also implements the main functionality of the application including the relevant business rules in the domain.
+Finally, the Presentation Layer (PL) is responsible for exposing the business layer to users, by maintaining views, handling input, etc.
+
+In terms of the physical view of the architecture, the web application is similar to its logical view, as it also follows a three-tier architecture, where the tiers are the client, the application, and the data tier, respectively. The client tier is realized by the frontend of the application that connects to, and sends requests (think of queries and commands) the API exposed by the backend -- the single logical entity in the application tier --, which in turn
+The containerized deployment model of the application supports to run the components implementing each tier either next to each other, or in a physically decoupled manner.
 
 ### Database
 
@@ -385,7 +497,7 @@ own client against a running backend; see the README for how to run it.
 
 ### Frontend
 
-TODO
+The frontend follows a single-page application (SPA)
 
 ## Deployment Guide
 

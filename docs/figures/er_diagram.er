@@ -1,0 +1,58 @@
+title {label: "Auction House Entity-Relation Diagram", size: "18"}
+
+[User]
+*user_id {label: "bigint"}
+fullname {label: "varchar(200)"}
+email {label: "varchar(320), unique"}
+password_hash {label: "text"}
+balance {label: "numeric(18,2)"}
+hold {label: "numeric(18,2)"}
+
+[Auction]
+*auction_id {label: "bigint"}
++seller_user_id {label: "bigint, nullable"}
+title {label: "varchar(200)"}
+description {label: "text"}
+start_date {label: "timestamptz"}
+end_date {label: "timestamptz"}
+starting_price {label: "numeric(18,2)"}
+min_increment {label: "numeric(18,2)"}
+cancellation {label: "boolean"}
+early_completion {label: "boolean"}
+settled_at {label: "timestamptz, nullable"}
+
+[Media]
+*media_id {label: "bigint"}
++auction_id {label: "bigint"}
+blob_id {label: "text"}
+
+[Tag]
+*tag_id {label: "bigint"}
+name {label: "varchar(100)"}
+normalized_name {label: "varchar(400), unique"}
+
+[AuctionTag]
+*+auction_id {label: "bigint"}
+*+tag_id {label: "bigint"}
+
+[Bid]
+*bid_id {label: "bigint"}
++buyer_user_id {label: "bigint, nullable"}
++auction_id {label: "bigint"}
+amount {label: "numeric(18,2)"}
+placed_at {label: "timestamptz"}
+
+[ExternalPayment]
+*payment_id {label: "bigint"}
++user_id {label: "bigint, nullable"}
+type {label: "varchar(20)"}
+amount {label: "numeric(18,2)"}
+created_at {label: "timestamptz"}
+
+User ?--* Auction {label: "sells"}
+Auction 1--* Media {label: "has"}
+Auction 1--* AuctionTag {label: "tagged with"}
+Tag 1--* AuctionTag {label: "applied to"}
+User ?--* Bid {label: "places"}
+Auction 1--* Bid {label: "receives"}
+User ?--* ExternalPayment {label: "initiates"}
