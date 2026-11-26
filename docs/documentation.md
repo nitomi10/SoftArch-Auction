@@ -384,8 +384,8 @@ ASP.NET Core Identity's `UserManager` and `SignInManager` directly.
 Setting `UseMockServices=true` (launch profile `mock`) runs the API without PostgreSQL or object
 storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService`,
 `IUserService` and `IAiDescriptionGenerator` are replaced by the in-memory implementations in
-`AuctionHouse.Api/Mocks`. At startup it seeds the accounts `buyer@example.com` and
-`seller@example.com` (password `Mock-Password-1`). Data is lost on restart.
+`AuctionHouse.Api/Mocks`. At startup it seeds the accounts buyer@example.com and
+seller@example.com (password "Mock-Password-1"). Data is lost on restart.
 
 #### Data Access Layer
 
@@ -671,12 +671,15 @@ Doing it by hand instead is equivalent: copy `.env.example` to `.env` and fill i
 
 ## Tools
 
-TODO: elaborate on tool usage scenarios (brief use cases)
-- Visual Studio: ...
-- Visual Studio Code: ...
-- Docker: ...
-- Plant UML: ...
-- GitHub: ...
+The project is built and maintained with the following tools.
+
+- **Visual Studio**: full IDE for backend development, with integrated debugging, Entity Framework Core migrations, and test running.
+- **Visual Studio Code**: lightweight editor for working across the whole repository, including the frontend, infrastructure files (compose, nginx, Dockerfiles), and the Markdown documentation.
+- **Docker**: builds the container images and runs the full stack through Docker Compose, both for local development and production.
+- **OpenSSL**: generates the deployment secrets and the self-signed TLS certificate for staging.
+- **PlantUML**: defines the UML diagrams (use case, sequence) as code and renders them as PNG.
+- **ERD**: defines ER diagrams as code and renders them as PNG.
+- **GitHub**: hosts the Git repository, runs the continuous integration (CI) pipelines, and tracks issues and pull requests.
 
 ## Summary
 
@@ -688,4 +691,56 @@ TODO (mention things like performance/engineering-enhancements (improved scalabi
 
 ## References
 
-TODO (maybe include the relevant sources from [references](/docs/references.md), but cross check it with actual dependencies of the backend's [Api](/backend/src/AuctionHouse.Api/AuctionHouse.Api.csproj), [Business](/backend/src/AuctionHouse.Business/AuctionHouse.Business.csproj), [Data](/backend/src/AuctionHouse.Data/AuctionHouse.Data.csproj) and the [frontend](/frontend/package.json))
+Links for the related frameworks, libraries, and tools used to develop the application and the ones that help in production deployments. Only the most important and explicitly declared dependencies are listed.
+
+### Architecture
+- [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
+- [Architecting Modern Web Applications with ASP.NET Core](https://dotnet.microsoft.com/en-us/apps/aspnet/apis)
+
+### Backend
+- [.NET](https://dotnet.microsoft.com/) and [ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/)
+- [Entity Framework Core](https://learn.microsoft.com/en-us/ef/core/) and the [EF Core command-line tools](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) / [migrations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/)
+- [Npgsql EF Core provider for PostgreSQL](https://www.npgsql.org/efcore/)
+- [ASP.NET Core Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity) ([Microsoft.Extensions.Identity.Stores](https://www.nuget.org/packages/Microsoft.Extensions.Identity.Stores))
+- [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/microsoft-extensions-ai) and the [OpenAI integration](https://www.nuget.org/packages/Microsoft.Extensions.AI.OpenAI)
+- [AWS SDK for .NET](https://aws.amazon.com/sdk-for-net/) ([AWSSDK.S3](https://www.nuget.org/packages/AWSSDK.S3))
+- [SkiaSharp](https://github.com/mono/SkiaSharp) for image processing
+- [NSwag](https://github.com/RicoSuter/NSwag) and [ASP.NET Core OpenAPI](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi)
+- [Distroless .NET base images](https://github.com/dotnet/dotnet-docker/blob/main/documentation/distroless.md)
+
+### Backend-Frontend Interface
+- [RESTful API resource naming](https://restfulapi.net/resource-naming/)
+- [Server-Sent Events in ASP.NET Core](https://milanjovanovic.tech/blog/server-sent-events-in-aspnetcore-and-dotnet-10)
+- [Server-Sent Events in the browser](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
+
+### Frontend
+- [React](https://react.dev/) and [React Router](https://reactrouter.com/)
+- [Mantine](https://mantine.dev/) component library
+- [TanStack Query](https://tanstack.com/query/latest) for server state
+- [zod](https://zod.dev/) for schema validation
+- [Tabler Icons](https://tabler.io/icons)
+- [Day.js](https://day.js.org/) for date handling
+- [TypeScript](https://www.typescriptlang.org/)
+- [Vite](https://vite.dev/) and [Vite+](https://viteplus.dev/)
+- [pnpm](https://pnpm.io/) package manager
+- [Node.js](https://nodejs.org/)
+
+### Storage and Infrastructure
+- [PostgreSQL](https://www.postgresql.org/) ([official Docker image](https://hub.docker.com/_/postgres))
+- [Garage](https://garagehq.deuxfleurs.fr/) S3-compatible object storage
+- [nginx](https://nginx.org/) reverse proxy
+- [Docker](https://www.docker.com/) and [Docker Compose](https://docs.docker.com/compose/)
+- [OpenSSL](https://www.openssl.org/)
+
+### Testing
+- [xUnit.net](https://xunit.net/)
+- [NSubstitute](https://nsubstitute.github.io/)
+
+### Tools
+- [Visual Studio](https://visualstudio.microsoft.com/)
+- [Visual Studio Code](https://code.visualstudio.com/)
+- [PlantUML](https://plantuml.com/)
+- [GitHub](https://github.com/)
+
+### AI Provider
+- [OpenRouter](https://openrouter.ai/)
