@@ -20,7 +20,7 @@
     1. Presentation Layer
   1. Frontend
     1. Design Principles and Technology Stack
-    1. Directory and Module Structure
+    1. Module Architecture
     1. Routing and Authentication Guard
     1. Server State, Caching, and Live Updates
     1. Forms, Validation, and Shared Rules
@@ -388,8 +388,7 @@ ASP.NET Core Identity's `UserManager` and `SignInManager` directly.
 
 Setting `UseMockServices=true` (launch profile `mock`) runs the API without PostgreSQL or object
 storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService`,
-`IUserService` and `IAiDescriptionGenerator` are replaced by the in-memory implementations in
-`AuctionHouse.Api/Mocks`. At startup it seeds the accounts buyer@example.com and
+`IUserService` and `IAiDescriptionGenerator` are replaced by in-memory mock implementations. At startup it seeds the accounts buyer@example.com and
 seller@example.com (password "Mock-Password-1"). Data is lost on restart.
 
 #### Data Access Layer
@@ -415,7 +414,7 @@ directly by browser clients rather than proxying through application controllers
 Authentication uses ASP.NET Core Identity with only the application cookie (`auctionhouse.auth`,
 HttpOnly, Secure, SameSite=Lax, 14-day sliding expiry) and no roles. Passwords follow Identity's
 default rules with a minimum length of 12: at least one lowercase letter, uppercase letter, digit and
-symbol. The frontend's registration and profile forms check the same rules (`features/auth/schemas.ts`).
+symbol. The frontend's registration and profile forms enforce the same rules.
 
 #### Business Logic Layer
 
@@ -452,7 +451,7 @@ ISO 8601 UTC instants, and money is whole HUF. Lists are bare arrays. Errors are
 
 ##### Models and DTOs
 
-The TypeScript types are in `frontend/src/api/types.ts`; the C# records in `AuctionHouse.Business.Dtos`
+The frontend TypeScript types and the backend C# records in `AuctionHouse.Business.Dtos`
 serialize to the same camelCase shapes.
 
 ```ts
@@ -558,64 +557,60 @@ instance.
 #### Presentation Layer
 
 React SPA with TypeScript, Mantine UI components, TanStack Query, and React Router.
-State, data fetching, mutations, and optimistic updates reside in `frontend/src/api`:
-- `client.ts`: type-safe HTTP & EventSource client communicating over `/api`, or the browser-only demo adapter (`demo.ts`)
-- `queries.ts` & `mutations.ts`: query keys and mutations invalidating affected caches
-- `auth.ts`: authentication routing guard (`requireAuth`) redirecting guests to `/login?from=...`
+Server communication, caching, and mutations are organized around:
+- A unified `Api` client: type-safe HTTP & EventSource client (`createLiveApi`) communicating over `/api`, or the browser-only demo adapter (`createDemoApi`)
+- Query and mutation hooks: centralized query keys and mutations invalidating affected caches
+- Authentication routing guard (`requireAuth`): redirects guests to `/login?from=...`
 
-Input limits shared with the backend are in `frontend/src/lib/limits.ts` (for example, the password
-length and titles of at most 120 characters).
-
-`frontend/tests/live.test.ts` drives every endpoint and both event streams through the frontend's
-own client against a running backend; see the README for how to run it.
+Input limits shared with the backend (for example, the 12-character password minimum and titles of at most 120 characters) are enforced on both sides. An opt-in live API smoke test suite drives every endpoint and both event streams through the frontend's own client against a running backend.
 
 ### Frontend
 
-The frontend is a React 19 + TypeScript single-page application (SPA) built with Vite+ (`vp`). Its implementation lives under `frontend/` and is organized around maintained ecosystem libraries rather than custom UI primitives, ad-hoc state containers, or hand-written validators.
+The frontend is a React 19 + TypeScript single-page application (SPA) built with Vite+ (`vp`), organized around maintained ecosystem libraries rather than custom UI primitives, ad-hoc state containers, or hand-written validators.
 
 #### Design Principles and Technology Stack
 
-- **Maintained UI & component system (Mantine 9)**: Built on `@mantine/core`, `@mantine/dates`, `@mantine/dropzone`, `@mantine/form`, `@mantine/hooks`, `@mantine/modals`, and `@mantine/notifications`, paired with `@tabler/icons-react` and `@fontsource-variable/figtree`. Custom global CSS, `window.confirm`, and native file inputs are replaced by `MantineProvider`, `ModalsProvider`, `Notifications`, and Mantine `Dropzone`. The shared theme in `frontend/src/theme.ts` defines the `forest` color palette, `auto` light/dark color scheme support (`ColorSchemeToggle`), integer `NumberInput` defaults with space thousand-separators, and consistent card/table styling; `Money` (`frontend/src/components/Money.tsx`) enforces `tabular-nums` alignment for HUF amounts.
-- **Server-state ownership (TanStack Query v5)**: All remote reads and writes go through `@tanstack/react-query` (`queryClient.ts`, `api/queries.ts`, `api/mutations.ts`) with hierarchical query keys and targeted cache invalidation/resets instead of duplicated client state.
-- **Schema-driven form validation (`@mantine/form` + Zod v4)**: Every form validates synchronously via `schemaResolver` and `zod` schemas, enforcing backend-aligned limits (`lib/limits.ts`, `lib/tags.ts`), password complexity rules (`features/auth/schemas.ts`), auction schedule rules (`features/editor/auctionSchema.ts`), and withdrawal caps against the user's current available balance (`TransferForm.tsx`).
-- **Financial clarity & safety**: The flat 5% buyer commission (`COMMISSION_RATE = 0.05`, rounded up to whole HUF via `Math.ceil` in `frontend/src/lib/pricing.ts`) is shown in `CostBreakdown` and confirmed in a modal before a bid is submitted. User-supplied photo filenames are never rendered in the UI (`PhotoPicker.tsx`), and post-authentication redirects are sanitized by `safeRedirect` (`frontend/src/lib/format.ts`) to prevent open redirects.
+- **Maintained UI & component system (Mantine 9)**: Built on `@mantine/core`, `@mantine/dates`, `@mantine/dropzone`, `@mantine/form`, `@mantine/hooks`, `@mantine/modals`, and `@mantine/notifications`, paired with `@tabler/icons-react` and `@fontsource-variable/figtree`. Custom global CSS, `window.confirm`, and native file inputs are replaced by `MantineProvider`, `ModalsProvider`, `Notifications`, and Mantine `Dropzone`. The shared Mantine `theme` defines the `forest` color palette, `auto` light/dark color scheme support (`ColorSchemeToggle`), integer `NumberInput` defaults with space thousand-separators, and consistent card/table styling; the `Money` component enforces `tabular-nums` alignment for HUF amounts.
+- **Server-state ownership (TanStack Query v5)**: All remote reads and writes go through `@tanstack/react-query` (`queryClient`, query definitions, and mutation hooks) with hierarchical query keys and targeted cache invalidation/resets instead of duplicated client state.
+- **Schema-driven form validation (`@mantine/form` + Zod v4)**: Every form validates synchronously via `schemaResolver` and `zod` schemas, enforcing backend-aligned limits, password complexity rules (`loginSchema`, `registerSchema`, `profileSchema`), auction schedule rules (`auctionSchema`), and withdrawal caps against the user's current available balance (`TransferForm`).
+- **Financial clarity & safety**: The flat 5% buyer commission (`COMMISSION_RATE = 0.05`, rounded up to whole HUF via `Math.ceil` in `buyerFee` / `reservedAmount`) is shown in `CostBreakdown` and confirmed in a modal before a bid is submitted. User-supplied photo filenames are never rendered in the UI (`PhotoPicker`), and post-authentication redirects are sanitized by `safeRedirect` to prevent open redirects.
 
-#### Directory and Module Structure
+#### Module Architecture
 
-| Path (`frontend/`) | Responsibility |
+| Module / Layer | Components & Responsibilities |
 |---|---|
-| `src/api/` | `Api` contract (`types.ts`), HTTP/SSE live client (`client.ts`), `localStorage` demo adapter (`demo.ts`), `ApiError` (`errors.ts`), TanStack Query definitions (`queries.ts`), and mutations (`mutations.ts`) |
-| `src/layouts/` | Application shell (`AppLayout.tsx`, `AppLayout.module.css`) and header account controls (`AccountMenu.tsx`) |
-| `src/pages/` | Route-level components (`BrowsePage`, `AuctionDetailPage`, `AuctionEditorPage`, `MyAuctionsPage`, `BalancePage`, `ProfilePage`, `LoginPage`, `RegisterPage`, `NotFoundPage`, `RouteErrorPage`) |
-| `src/features/` | Domain-grouped UI sections: `browse/`, `auction/`, `editor/`, `account/`, and `auth/` |
-| `src/components/` | Reusable UI building blocks (`AuctionCard`, `AuctionGrid`, `AuctionTiming`, `ColorSchemeToggle`, `EmptyState`, `LiveUpdatesAlert`, `Money`, `PageHeader`, `PageLoader`, `QueryError`, `StatusBadge`) |
-| `src/hooks/` | `useAuctionFilters.ts` (URL-synced browse filters/pagination) and `useLiveUpdates.ts` (SSE / demo subscription invalidation) |
-| `src/lib/` | Pure utilities and shared constants (`filters.ts`, `format.ts`, `limits.ts`, `pricing.ts`, `tags.ts`) |
-| `src/auth.ts`, `routes.ts`, `queryClient.ts`, `theme.ts`, `main.tsx` | Auth loader guard (`requireAuth`, `loginPath`), code-split router configuration, QueryClient defaults, Mantine theme, and app bootstrap |
-| `tests/` | Unit, component, adapter, and opt-in live API smoke tests (`api.test.ts`, `demo.test.ts`, `lib.test.ts`, `components.test.tsx`, `live.test.ts`) plus jsdom setup (`setup.ts`, `utils.tsx`) |
+| API & Server-State Layer | `Api` contract, HTTP/SSE live client (`createLiveApi`), `localStorage` demo adapter (`createDemoApi`), `ApiError`, TanStack Query definitions (`queryKeys`, `sessionQuery`, `useBalance`, `useAiStatus`, `auctionListQuery`, `auctionQuery`, `bidsQuery`, `similarQuery`, `myAuctionsQuery`, `transactionsQuery`), and mutation hooks (`useLogin`, `useRegister`, `useLogout`, `useDeleteAccount`, `useUpdateProfile`, `useTransfer`, `usePlaceBid`, `useAuctionAction`, `useRemoveImage`, `useSuggestDetails`, `useSaveAuction`) |
+| Application Shell | `AppLayout` (header, mobile drawer, banners, footer) and `AccountMenu` (balance shortcut and user dropdown) |
+| Pages | Route-level components: `BrowsePage`, `AuctionDetailPage`, `AuctionEditorPage`, `MyAuctionsPage`, `BalancePage`, `ProfilePage`, `LoginPage`, `RegisterPage`, `NotFoundPage`, `RouteErrorPage` |
+| Domain Feature Modules | Grouped sections for browsing (`BrowseIntro`, `CategoryFilter`, `FilterPanel`, `HowItWorks`, `SearchBar`), auction details (`BidForm`, `BidHistory`, `BidPanel`, `CostBreakdown`, `ImageGallery`, `OwnerActions`, `SimilarAuctions`), auction editing (`AuctionForm`, `PhotoPicker`, `FilePreview`), account management (`DeleteAccount`, `ProfileForm`, `TransactionsTable`, `TransferForm`), and authentication (`AuthLayout`, `useRedirectTarget`) |
+| Shared UI Components | Reusable primitives: `AuctionCard`, `AuctionGrid`, `AuctionGridSkeleton`, `AuctionTiming`, `ColorSchemeToggle`, `EmptyState`, `LiveUpdatesAlert`, `Money`, `PageHeader`, `PageLoader`, `QueryError`, `StatusBadge` |
+| Custom Hooks | `useAuctionFilters` (URL-synced browse filters/pagination) and `useLiveUpdates` (SSE / demo subscription invalidation) |
+| Domain Utilities & Constants | Pure helpers and shared limits: filter serialization (`filtersFromParams`, `CATEGORIES`, `SORT_OPTIONS`, `STATUS_OPTIONS`, `PAGE_SIZE`), formatting (`formatMoney`, `formatDate`, `safeRedirect`), limits (`AUCTION_NAME_MAX`, `PASSWORD_MIN`, `IMAGE_MAX_BYTES`), pricing (`COMMISSION_RATE`, `buyerFee`, `reservedAmount`, `minimumBid`), and tag normalization (`normalizeTag`, `isValidTag`, `toCategorySpelling`, `uniqueTags`) |
+| Application Bootstrap & Config | Auth loader guard (`requireAuth`, `loginPath`), code-split router configuration (`routes`, `router`), `queryClient` defaults, Mantine `theme`, and application entry point |
+| Automated Tests | Unit, component, adapter, and opt-in live API smoke test suites running under Vitest + React Testing Library + `jsdom` |
 
 #### Routing and Authentication Guard
 
-- `frontend/src/routes.ts` configures React Router v7's `createBrowserRouter` with `AppLayout` as the root layout, `RouteErrorPage` as the `ErrorBoundary`, and `PageLoader` as `HydrateFallback`.
-- All content pages except `NotFoundPage` are lazily imported via the `page(...)` helper so each route bundle is code-split.
-- Protected routes (`/sell`, `/auctions/:id/edit`, `/my-auctions`, `/finance`, `/profile`) are grouped under the `requireAuth` loader (`frontend/src/auth.ts`). Calling `queryClient.ensureQueryData(sessionQuery)` inside a route loader avoids race conditions during sign-out/account deletion, redirecting guests to `/login?from=<path>`. If the backend is unreachable during the session check, the loader lets `AppLayout` render the `QueryError` banner with retry rather than falsely redirecting to `/login`.
+- The router configures React Router v7's `createBrowserRouter` with `AppLayout` as the root layout, `RouteErrorPage` as the `ErrorBoundary`, and `PageLoader` as `HydrateFallback`.
+- All content pages except `NotFoundPage` are lazily imported so each route bundle is code-split.
+- Protected routes (creating/editing auctions, My Auctions, Finance, and Profile) are grouped under the `requireAuth` loader. Calling `queryClient.ensureQueryData(sessionQuery)` inside a route loader avoids race conditions during sign-out or account deletion, redirecting guests to `/login?from=<path>`. If the backend is unreachable during the session check, the loader lets `AppLayout` render the `QueryError` banner with retry rather than falsely redirecting to `/login`.
 
 #### Server State, Caching, and Live Updates
 
-- **Unified `Api` boundary & modes**: `frontend/src/api/client.ts` exports `api: Api` selected by `VITE_API_MODE` (`createLiveApi` when `"live"`, otherwise `createDemoApi`). `createLiveApi` uses `fetch(..., { credentials: "include" })` against `VITE_API_BASE_URL` (default `/api`, proxied in Vite dev mode to `http://localhost:8080` per `frontend/vite.config.ts`) and parses RFC 9457 problem details (`detail`, `title`, `message`, `errors`) into `ApiError`.
-- **Query defaults & retry policy (`frontend/src/queryClient.ts`)**: Queries default to `staleTime: 15_000` (with `Infinity` for `sessionQuery` and `useAiStatus`). Retries are suppressed for `4xx` `ApiError` responses and capped at 2 attempts for network or `5xx` failures.
-- **Mutations & partial upload recovery (`frontend/src/api/mutations.ts`)**:
+- **Unified `Api` boundary & modes**: The API module exports `api: Api` selected by `VITE_API_MODE` (`createLiveApi` when `"live"`, otherwise `createDemoApi`). `createLiveApi` uses `fetch(..., { credentials: "include" })` against `VITE_API_BASE_URL` (default `/api`, proxied in Vite dev mode to `http://localhost:8080`) and parses RFC 9457 problem details (`detail`, `title`, `message`, `errors`) into `ApiError`.
+- **Query defaults & retry policy (`queryClient`)**: Queries default to `staleTime: 15_000` (with `Infinity` for `sessionQuery` and `useAiStatus`). Retries are suppressed for `4xx` `ApiError` responses and capped at 2 attempts for network or `5xx` failures.
+- **Mutations & partial upload recovery**:
   - `useLogin` and `useRegister` reset all cached queries so user-dependent flags (`isLeading`, `isMine`) refresh immediately; `useLogout` and `useDeleteAccount` navigate to `/` before resetting queries.
   - `usePlaceBid` and `useAuctionAction` invalidate `queryKeys.auctions`, `queryKeys.balance`, and `queryKeys.transactions` (`usePlaceBid` uses `onSettled` so rejected bids still refresh the latest price).
   - `useSaveAuction` creates or updates the auction first, reports `savedId` back to `AuctionForm`, and then uploads queued PNG files sequentially; if an image upload fails, it throws `PartialUploadError` so retrying saves/uploads against the existing auction ID rather than creating duplicates.
-- **Real-time updates (`frontend/src/hooks/useLiveUpdates.ts`)**: Subscribes via `EventSource` to `/api/auctions/events` (filtered browse view) or `/api/auctions/{id}/events` (detail view), listening for `auction.created`, `auction.updated`, `auction.deleted`, `bid.placed`, `auction.closed`, and `auction.cancelled`. Incoming events invalidate `queryKeys.auctions` and `queryKeys.balance`; connection errors render `LiveUpdatesAlert` with a manual refresh trigger.
-- **URL-backed discovery state (`frontend/src/hooks/useAuctionFilters.ts`)**: Filter fields (`q`, `minPrice`, `maxPrice`, `status`, `tags`, `tagMode`, `startsAfter`, `endsBefore`, `sort`) and the client-side `page` index live in `URLSearchParams`, resetting `page` whenever any filter changes.
+- **Real-time updates (`useLiveUpdates`)**: Subscribes via `EventSource` to `/api/auctions/events` (filtered browse view) or `/api/auctions/{id}/events` (detail view), listening for `auction.created`, `auction.updated`, `auction.deleted`, `bid.placed`, `auction.closed`, and `auction.cancelled`. Incoming events invalidate `queryKeys.auctions` and `queryKeys.balance`; connection errors render `LiveUpdatesAlert` with a manual refresh trigger.
+- **URL-backed discovery state (`useAuctionFilters`)**: Filter fields (`q`, `minPrice`, `maxPrice`, `status`, `tags`, `tagMode`, `startsAfter`, `endsBefore`, `sort`) and the client-side `page` index live in `URLSearchParams`, resetting `page` whenever any filter changes.
 
 #### Forms, Validation, and Shared Rules
 
-- **Shared limits (`frontend/src/lib/limits.ts`)**: Mirrors backend constraints (`AUCTION_NAME_MAX = 120`, `AUCTION_DESCRIPTION_MAX = 5000`, `USER_NAME_MAX = 100`, `PASSWORD_MIN = 12`, `MONEY_MAX = Number.MAX_SAFE_INTEGER`, `IMAGE_MAX_BYTES = 5 MiB`, `IMAGE_MIME = "image/png"`, `AI_PHOTOS_MAX = 10`).
-- **Tag normalization (`frontend/src/lib/tags.ts`)**: Mirrors `ListingRules` (`&` -> `" and "`, collapsed whitespace, lowercase, max 30 chars of letters/digits/spaces/hyphens) and maps AI-suggested tags back to canonical category spellings (`toCategorySpelling`).
-- **Image handling (`PhotoPicker.tsx`, `FilePreview.tsx`)**: Accepts PNG files up to 5 MB via Mantine `Dropzone`, previews queued files using `URL.createObjectURL` (revoked on image `onLoad`), and strips/ignores device filenames in UI labels.
+- **Shared limits**: Mirrors backend constraints (`AUCTION_NAME_MAX = 120`, `AUCTION_DESCRIPTION_MAX = 5000`, `USER_NAME_MAX = 100`, `PASSWORD_MIN = 12`, `MONEY_MAX = Number.MAX_SAFE_INTEGER`, `IMAGE_MAX_BYTES = 5 MiB`, `IMAGE_MIME = "image/png"`, `AI_PHOTOS_MAX = 10`).
+- **Tag normalization**: Mirrors `ListingRules` (`&` -> `" and "`, collapsed whitespace, lowercase, max 30 chars of letters/digits/spaces/hyphens) and maps AI-suggested tags back to canonical category spellings (`toCategorySpelling`).
+- **Image handling (`PhotoPicker`, `FilePreview`)**: Accepts PNG files up to 5 MB via Mantine `Dropzone`, previews queued files using `URL.createObjectURL` (revoked on image `onLoad`), and strips/ignores device filenames in UI labels.
 
 #### Build and Demo Mode
 
