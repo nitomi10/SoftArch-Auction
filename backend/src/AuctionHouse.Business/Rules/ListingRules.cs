@@ -9,7 +9,7 @@ public static class ListingRules
     public const int MaxTags = 5;
     public const int MaxTagLength = 30;
     public const int MaxStoredTagLength = 100;
-    public const decimal MaxAmount = 1_000_000_000;
+    public const decimal MaxAmount = 9_007_199_254_740_991m;
 
     // "&" becomes "and" so the UI's "Art & objects" still matches and passes IsValidTag.
     public static string NormalizeTag(string tag) =>

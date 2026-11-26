@@ -33,10 +33,10 @@ public sealed class AuctionServiceTests
         { "long description", draft => draft.Description = new string('a', ListingRules.MaxDescriptionLength + 1) },
         { "zero price", draft => draft.StartingPrice = 0 },
         { "fractional price", draft => draft.StartingPrice = 10.5m },
-        { "price above max", draft => draft.StartingPrice = ListingRules.MaxAmount + 1 },
+        { "price above max", draft => draft.StartingPrice = 9_007_199_254_740_992m },
         { "zero increment", draft => draft.MinIncrement = 0 },
         { "fractional increment", draft => draft.MinIncrement = 1.5m },
-        { "increment above max", draft => draft.MinIncrement = ListingRules.MaxAmount + 1 },
+        { "increment above max", draft => draft.MinIncrement = 9_007_199_254_740_992m },
         { "start in the past", draft => draft.StartDate = Now.AddMinutes(-1) },
         { "start equals now", draft => draft.StartDate = Now },
         { "end equals start", draft => draft.EndDate = draft.StartDate },
@@ -68,8 +68,8 @@ public sealed class AuctionServiceTests
         var draft = CreateDraft();
         draft.Title = new string('a', ListingRules.MaxTitleLength);
         draft.Description = new string('a', ListingRules.MaxDescriptionLength);
-        draft.StartingPrice = ListingRules.MaxAmount;
-        draft.MinIncrement = 1;
+        draft.StartingPrice = 9_007_199_254_740_991m;
+        draft.MinIncrement = 9_007_199_254_740_991m;
         draft.StartDate = Now.AddTicks(1);
         draft.EndDate = draft.StartDate.AddTicks(1);
 
