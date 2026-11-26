@@ -1,12 +1,11 @@
 # Development image: full SDK with hot reload. Source is bind-mounted by compose.dev.yaml,
 # so this image only primes the NuGet cache for fast first-run restores.
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble
 WORKDIR /src
 
 # Install the EF CLI so the migrator service can run `dotnet ef database update`
-# against the bind-mounted source without rebuilding the image. libgssapi-krb5-2 is its dependency.
-RUN apk add --no-cache krb5-libs \
-  && dotnet tool install --global dotnet-ef --version 10.0.15
+# against the bind-mounted source without rebuilding the image.
+RUN dotnet tool install --global dotnet-ef --version 10.0.15
 ENV PATH="$PATH:/root/.dotnet/tools"
 
 # Restore first so packages are cached in the image layer; the bind mount overlays the source at run.
