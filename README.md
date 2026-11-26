@@ -7,11 +7,16 @@ and production bundle are driven by Vite+.
 
 ## Environment setup
 
-Create the backend secrets file once, from the template, and fill in the values:
+Create the backend secrets file once. The `setup-env.sh` script generates the
+passwords and keys with [OpenSSL](https://openssl.org) and prompts for the
+optional OpenRouter key:
 
 ```sh
-cp .env.example .env
+./setup-env.sh
 ```
+
+It writes a `.env` holding these variables (or copy `.env.example` to `.env` and
+fill them in by hand):
 
 | Variable | Purpose |
 |---|---|

@@ -26,6 +26,7 @@
     1. Forms, Validation, and Shared Rules
     1. Build, Demo Mode, and Testing
 1. Deployment Guide
+  1. Installation Process
 1. Tools
 1. Summary
 1. Future Work
@@ -631,9 +632,42 @@ Additionally, when building straight from source before deploying the applicatio
 System requirements:
 
 - Docker Engine 29.10.0 with Docker Client & Docker Compose
+- OpenSSL 3.0 or newer (optional, used only by setup scripts to generate secrets and the self-signed certificate)
 - CPU: >= 2 cores
 - RAM: >= 256 MB
 - Disk: >= 1200 MB
+
+### Installation Process
+
+On a production system with the aforementioned prerequisites installed, the installation process is as follows.
+
+First, a certificate must be acquired for the domain to be used to host the web application. For testing (e.g., in a staging environment), the helper script `generate-self-signed-certs.sh` can be used that generates a self-signed certificate for the domain passed as the first argument to the script. For example, for the domain `auctionhouse.local`, the script can be invoked like `./generate-self-signed-certs.sh auctionhouse.local`.
+
+> [!CAUTION]
+> DO NOT use a self-signed certificate in production deployments! Instead, register a domain (or create records for a subdomain of a domain you own in your authoritative domain name server provider), and acquire a certificate for it. For example, you can do that for free via [Let's Encrypt](https://letsencrypt.org/) or [ZeroSSL](https://zerossl.com/).
+
+Next, set up the environment by creating and populating a `.env` (also known as *dotenv*) file next to the compose files, based on the example provided in `.env.example`. Docker Compose reads it to substitute the `${...}` references in `compose.prod.yaml`.
+
+The repository ships a small interactive setup script, `setup-env.sh`, that walks through this process. It generates the PostgreSQL password and the Garage secrets with OpenSSL (the same dependency the certificate step relies on), prompts for the optional OpenRouter API key, and writes the `.env` file. If a `.env` already exists, it asks before overwriting it:
+
+```sh
+./setup-env.sh
+```
+
+The following variables are written to `.env`:
+
+| Variable | Required | Generated value | Purpose |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | Yes | 16 random bytes as hex (32 chars) | Password for the `postgres` user of the PostgreSQL database. |
+| `GARAGE_RPC_SECRET` | Yes | 32 random bytes as hex (64 chars) | Shared secret for Garage's internal RPC channel. |
+| `GARAGE_DEFAULT_ACCESS_KEY` | Yes | `GK` followed by 12 random bytes as hex | S3 access key ID for the object storage; also passed to the backend as `AWS_ACCESS_KEY_ID`. |
+| `GARAGE_DEFAULT_SECRET_KEY` | Yes | 32 random bytes as hex (64 chars) | S3 secret access key; also passed to the backend as `AWS_SECRET_ACCESS_KEY`. |
+| `AI_API_KEY` | No | prompted (left empty if omitted) | [OpenRouter](https://openrouter.ai) API key for AI-assisted listing suggestions. When empty, the feature is disabled (or served by a mock in mock mode); when set, the real generator is used. |
+
+Doing it by hand instead is equivalent: copy `.env.example` to `.env` and fill in each value, keeping the formats above (Garage requires lowercase-hex keys, with the access key prefixed by `GK`). Suitable values can be produced directly with OpenSSL, for example `openssl rand -hex 16` for the PostgreSQL password and `openssl rand -hex 32` for the Garage secrets.
+
+> [!IMPORTANT]
+> The `.env` file holds production secrets. It is git-ignored; keep it out of version control and restrict its file permissions.
 
 ## Tools
 
