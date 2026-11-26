@@ -92,7 +92,7 @@ ExternalPayment
 
 ### Entity-Relation Diagram
 
-Generated with `erd` from [er_diagram.er](figures/er_diagram.er):
+The following ER diagram visualizes the relations between the entities of the system described previously.
 
 ![Entity-Relation Diagram](figures/er_diagram.png)
 
@@ -246,17 +246,17 @@ From a user's perspective, the site is divided into publicly browsable discovery
 
 ```text
 Global Header & Navigation
-├── Home / Discover
-│   ├── Auction Details
-│   │   ├── Edit Auction (seller, before start)
-│   │   └── Login (when a guest wants to bid)
-│   └── New Auction
-├── My Auctions ("I'm selling" | "I've bid on")
-│   ├── New Auction
-│   └── Auction Details
-├── Finance / My Balance
-├── Account Settings
-└── Login <──> Registration
+|-- Home / Discover
+|   |-- Auction Details
+|   |   |-- Edit Auction (seller, before start)
+|   |   `-- Login (when a guest wants to bid)
+|   `-- New Auction
+|-- My Auctions ("I'm selling" | "I've bid on")
+|   |-- New Auction
+|   `-- Auction Details
+|-- Finance / My Balance
+|-- Account Settings
+`-- Login <--> Registration
 ```
 
 ### Page Design
@@ -743,7 +743,11 @@ TODO
 
 ## Future Work
 
-TODO (mention things like performance/engineering-enhancements (improved scalability, decoupled layers, better separation of concerns with microservices), and business features (integration with real payment processors, ledger, ML-based content policy auditing))
+From an engineering perspective, the current architecture runs as a modular monolith with in-process event broadcasting and single-node storage, which keeps deployment simple but limits horizontal scaling. A natural next step is to introduce a distributed message broker for real-time updates, move listing search and pagination onto dedicated server-side indexing, and cluster the storage tier. As the system grows, the cleanly separated domain boundaries also allow extracting independent concerns -- such as bidding, user accounts, payments, and AI assistance -- into loosely coupled microservices that can be scaled and deployed independently.
+
+On the business side, the platform currently simulates deposits and withdrawals in-house and tracks funds through simple balance and hold totals. Integrating a real payment processor would support actual monetary transfers, while replacing mutable balance counters with an append-only financial ledger would provide a complete, auditable trail of every deposit, bid reservation, release, and fee.
+
+Finally, content moderation was intentionally left out of the initial scope. Building on the existing AI integration, an automated policy auditing pipeline could review uploaded images and listing descriptions for prohibited items or suspicious activity before listings go live, paired with quality-of-life features such as watchlists and outbid notifications.
 
 ## References
 
