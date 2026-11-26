@@ -103,14 +103,3 @@ A backend a felhasználók regisztrációjához és bejelentkeztetéshez szüks�
 Az alkalmazás aukciók élő frissítését a .NET **Server-Sent Events** API-t használva végzi.
 A backend mesterséges intelligencia funkciókhoz a **`Microsoft.Extensions.AI`** könyvtárra épít.
 A rendszer kialakítása támogatja, hogy az ipari sztenderdeknek megfelelően, bármelyik felhőplatformon, **GNU/Linux** (pl. Debian 13, Ubuntu Server 26.04, Red Hat Enterprise Linux 10.2) vagy Windows Server alapú on-prem infrastruktúrán könnyen üzemeltethető legyen. Továbbá telepítési modellként a **Docker** vagy **Kubernetes** alapú konténerizációs technológiákat is elsőosztályú célplatformként támogatja.
-
-<!--
-Kérdések
-
-- Elég egy fajta aukciót támogatni: legyenek, logikus, koherens szabalyok.
-  - Üzleti szabályok kellenek, legyen minimális unit tesztelés mockolt függőségekkel.
-  - Opcionális: coverage
-  - Opcionális: ha marad idő, integrációs teszt (backend, db, no ui), end-to-end (backend, db, ui) teszt.
-- Opcionális: figyelőlista
-- Név nélküli licit history
--->
