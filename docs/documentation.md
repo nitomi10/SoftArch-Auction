@@ -10,6 +10,7 @@
   1. Lifecycle and Transaction Scenarios
 1. UI Design
   1. Sitemap
+  1. Page Design
 1. Architecture
   1. Overview
   1. Database
@@ -18,6 +19,12 @@
     1. Business Logic Layer
     1. Presentation Layer
   1. Frontend
+    1. Design Principles and Technology Stack
+    1. Directory and Module Structure
+    1. Routing and Authentication Guard
+    1. Server State, Caching, and Live Updates
+    1. Forms, Validation, and Shared Rules
+    1. Build, Demo Mode, and Testing
 1. Deployment Guide
 1. Tools
 1. Summary
@@ -212,80 +219,141 @@ in one database transaction.
   bids(bid_id=1, buyer_user_id=a, auction_id=x, amount=1000)
 ```
 
-## Sitemap & Page Design
+## UI Design
 
-- Header
-    - Website name and logo
-    - User
-        - Name
-        - Balance
-    - Navigation
-- Home page
-    - Show X auctions per page, sorted by a selected criterion
-    - Login option; when logged in, show the username, account details, and profile
-    - Search and filters
-    - Auction card
-        - Name
-        - Seller
-        - Current bid
-        - Timing
-            - If the auction has started, show its end time or time remaining
-            - If it has not started, show its start time
-        - One image
-        - Three-line description
-        - A few tags
-- Auction details page
-    - For all users
-        - Summary layout similar to the home page
-        - Full description
-        - All tags
-        - Multiple images
-        - Current bid
-        - Several similar auctions based on tags
-        - Auction bid history (?)
-    - For buyers
-        - Bid button
-    - For sellers
-        - Edit controls (only before the auction starts; alternatively, use a separate page)
-        - Cancel auction
-        - Close auction
-        - Delete button
-- Auction editor
-    - Price / bid increment
-    - Name
-    - Description (AI generation button)
-    - Image list with delete buttons
-    - Start and end times
-- New auction page
-    - Same fields as the editor, but creates a new auction
-- Auctions page (read-only)
-    - Sorting control
-    - My auctions
-        - Name and image
-        - End time
-        - Current bid
-        - "Create new auction" button at the top of the list
-    - Auctions I've bid on
-        - Name, image, and seller
-        - End time
-        - Current bid
-        - Indicator showing whether my bid is the highest
-- User profile editing page
-    - Name
-    - Email
-    - Password
-    - Delete account
-- Finance
-    - Current balance
-    - Top up and withdraw
-    - Transaction list
-- Login page
-    - Email
-    - Password
-- Registration page
-    - Name
-    - Email
-    - Password
+### Sitemap
+
+From a user's perspective, the site is divided into publicly browsable discovery/detail pages and authenticated personal workspace pages (attempting to open a protected page while signed out directs the user to Login and returns them afterward):
+
+- **Public pages**
+  - **Home / Discover**: Browse, search, filter, sort, and paginate auctions
+  - **Auction Details**: Inspect an item, view bid history and similar listings, place a bid, or manage one's own listing
+  - **Login**: Sign in to an existing account
+  - **Registration**: Create a new account
+  - **Not Found / Error Fallback**: Recovery view when a page does not exist or fails to load
+- **Authenticated pages**
+  - **New Auction**: Publish a new auction listing
+  - **Edit Auction**: Update an upcoming auction before bidding starts
+  - **My Auctions**: Track auctions the user is selling or has bid on
+  - **Finance / My Balance**: Manage available funds and review transaction history
+  - **Account Settings**: Update profile details, change password, sign out, or delete the account
+
+```text
+Global Header & Navigation
+├── Home / Discover
+│   ├── Auction Details
+│   │   ├── Edit Auction (seller, before start)
+│   │   └── Login (when a guest wants to bid)
+│   └── New Auction
+├── My Auctions ("I'm selling" | "I've bid on")
+│   ├── New Auction
+│   └── Auction Details
+├── Finance / My Balance
+├── Account Settings
+└── Login <──> Registration
+```
+
+### Page Design
+
+#### Header & Footer
+
+- **Header**
+  - Website name and logo (returns to the Home page)
+  - Main navigation links (Discover, My auctions, My balance) and a primary "Sell an item" action
+  - Theme switcher for light/dark appearance
+  - Account area:
+    - When signed out: Sign in option
+    - When signed in: Available balance shortcut and an account menu showing the user's email, links to Account settings and My balance, and a Sign out action
+- **Footer**
+  - Website name and a notice that all prices are in HUF with no real payment processing
+
+#### Home / Discover Page
+
+- Introductory section with quick actions to jump to the listings or start selling
+- Search and filtering controls:
+  - Keyword search bar
+  - Quick category shortcuts (All, Furniture, Electronics, Art & objects, Books, Outdoors)
+  - Expandable advanced filters (minimum/maximum price, auction status, multiple tags with "any" or "every" matching, and start/end time window) plus a filter reset option
+- Result count and sorting selector (ending soonest, starting latest, price low to high, price high to low)
+- Paginated list of auction cards (updating live as listings or bids change), each showing:
+  - One cover image (or a placeholder when none is uploaded) and current status (Live, Coming soon, Closed, Cancelled)
+  - A few tags
+  - Item name and three-line description summary
+  - Seller name
+  - Current bid (or starting price if no bids have been placed) and bid count
+  - Timing (start time if the auction has not started yet; end time otherwise, or cancellation notice)
+- Brief "How it works" overview explaining browsing, bidding (including the 5% buyer fee), and settlement
+
+#### Auction Details Page
+
+- Back link to return to the full auction list
+- **For all users**
+  - Primary image with a thumbnail gallery when multiple images are present
+  - Full item description and all tags (selecting a tag filters the Home list by that tag)
+  - Title, seller name, status, current highest bid (or starting price), bid count, minimum increment, start/end schedule, and a note explaining the 5% buyer fee
+  - Anonymous bid history (newest first, marking the current user's own bids as "You")
+  - Several similar auctions sharing at least one tag
+- **For buyers** (on active auctions not owned by the viewer)
+  - Prompt to sign in when viewing as a guest
+  - Bid entry with minimum bid guidance, live cost breakdown (bid amount, 5% buyer fee, total reserved amount, and available balance), shortcut to add funds if balance is insufficient, and a confirmation step before submitting
+  - Status indicator when the viewer is leading, won, or had funds released after cancellation
+- **For sellers** (on their own listings)
+  - Before the auction starts: Edit auction and Delete auction controls
+  - While the auction is active: Close auction early (settling with the current highest bidder) and Cancel auction (releasing the leader's reserved funds) controls
+
+#### Create & Edit Auction Page
+
+- Uses the same form layout for creating a new auction and editing an existing upcoming auction (editing is only allowed for the seller before bidding opens)
+- **Item details**
+  - Name, description, and tags
+  - Optional AI suggestion action (enabled once at least one new photo is attached; fills empty name/description fields and suggests tags without overwriting text the user already wrote)
+- **Photos**
+  - Upload area for PNG images (up to 5 MB each)
+  - Image list showing existing and newly added photos with delete/remove controls
+- **Pricing & schedule**
+  - Starting price and minimum bid increment
+  - Start and end times
+  - Publish / Save action
+
+#### My Auctions Page
+
+- "Create an auction" action at the top
+- Two tabs (without a separate sorting control):
+  - **My listings ("I'm selling")**: Cards for auctions created by the user
+  - **Auctions I've bid on**: Cards for auctions the user has bid on, each displaying a standing indicator (leading, outbid, won, ended, or cancelled with funds released)
+- Empty states guiding the user to create an auction or browse active auctions when a tab has no items
+
+#### Finance / My Balance Page
+
+- Summary of the current available balance and the amount currently reserved for active bids, accompanied by a short explanation of bid holds and the 5% buyer fee
+- Balance transfer form to add funds (top up) or withdraw up to the available balance
+- Transaction list (description, date, and amount) with a manual refresh control
+
+#### User Profile / Account Settings Page
+
+- Sign out action
+- Profile editing form:
+  - Name
+  - Email
+  - Optional new password
+- Account deletion section with confirmation and a note that deletion is blocked while leading an active auction
+
+#### Login Page
+
+- Email
+- Password
+- Submit action and link to the Registration page
+
+#### Registration Page
+
+- Name
+- Email
+- Password (with password requirement guidance)
+- Submit action and link to the Login page
+
+#### Not Found & Error Fallback
+
+- Friendly fallback page when an unknown address is visited or a page fails to load, offering navigation back to the Home page or a reload option
 
 ## Architecture
 
@@ -497,11 +565,68 @@ own client against a running backend; see the README for how to run it.
 
 ### Frontend
 
-The frontend follows a single-page application (SPA)
+The frontend is a React 19 + TypeScript single-page application (SPA) built with Vite+ (`vp`). Its implementation lives under `frontend/` and is organized around maintained ecosystem libraries rather than custom UI primitives, ad-hoc state containers, or hand-written validators.
+
+#### Design Principles and Technology Stack
+
+- **Maintained UI & component system (Mantine 9)**: Built on `@mantine/core`, `@mantine/dates`, `@mantine/dropzone`, `@mantine/form`, `@mantine/hooks`, `@mantine/modals`, and `@mantine/notifications`, paired with `@tabler/icons-react` and `@fontsource-variable/figtree`. Custom global CSS, `window.confirm`, and native file inputs are replaced by `MantineProvider`, `ModalsProvider`, `Notifications`, and Mantine `Dropzone`. The shared theme in `frontend/src/theme.ts` defines the `forest` color palette, `auto` light/dark color scheme support (`ColorSchemeToggle`), integer `NumberInput` defaults with space thousand-separators, and consistent card/table styling; `Money` (`frontend/src/components/Money.tsx`) enforces `tabular-nums` alignment for HUF amounts.
+- **Server-state ownership (TanStack Query v5)**: All remote reads and writes go through `@tanstack/react-query` (`queryClient.ts`, `api/queries.ts`, `api/mutations.ts`) with hierarchical query keys and targeted cache invalidation/resets instead of duplicated client state.
+- **Schema-driven form validation (`@mantine/form` + Zod v4)**: Every form validates synchronously via `schemaResolver` and `zod` schemas, enforcing backend-aligned limits (`lib/limits.ts`, `lib/tags.ts`), password complexity rules (`features/auth/schemas.ts`), auction schedule rules (`features/editor/auctionSchema.ts`), and withdrawal caps against the user's current available balance (`TransferForm.tsx`).
+- **Financial clarity & safety**: The flat 5% buyer commission (`COMMISSION_RATE = 0.05`, rounded up to whole HUF via `Math.ceil` in `frontend/src/lib/pricing.ts`) is shown in `CostBreakdown` and confirmed in a modal before a bid is submitted. User-supplied photo filenames are never rendered in the UI (`PhotoPicker.tsx`), and post-authentication redirects are sanitized by `safeRedirect` (`frontend/src/lib/format.ts`) to prevent open redirects.
+
+#### Directory and Module Structure
+
+| Path (`frontend/`) | Responsibility |
+|---|---|
+| `src/api/` | `Api` contract (`types.ts`), HTTP/SSE live client (`client.ts`), `localStorage` demo adapter (`demo.ts`), `ApiError` (`errors.ts`), TanStack Query definitions (`queries.ts`), and mutations (`mutations.ts`) |
+| `src/layouts/` | Application shell (`AppLayout.tsx`, `AppLayout.module.css`) and header account controls (`AccountMenu.tsx`) |
+| `src/pages/` | Route-level components (`BrowsePage`, `AuctionDetailPage`, `AuctionEditorPage`, `MyAuctionsPage`, `BalancePage`, `ProfilePage`, `LoginPage`, `RegisterPage`, `NotFoundPage`, `RouteErrorPage`) |
+| `src/features/` | Domain-grouped UI sections: `browse/`, `auction/`, `editor/`, `account/`, and `auth/` |
+| `src/components/` | Reusable UI building blocks (`AuctionCard`, `AuctionGrid`, `AuctionTiming`, `ColorSchemeToggle`, `EmptyState`, `LiveUpdatesAlert`, `Money`, `PageHeader`, `PageLoader`, `QueryError`, `StatusBadge`) |
+| `src/hooks/` | `useAuctionFilters.ts` (URL-synced browse filters/pagination) and `useLiveUpdates.ts` (SSE / demo subscription invalidation) |
+| `src/lib/` | Pure utilities and shared constants (`filters.ts`, `format.ts`, `limits.ts`, `pricing.ts`, `tags.ts`) |
+| `src/auth.ts`, `routes.ts`, `queryClient.ts`, `theme.ts`, `main.tsx` | Auth loader guard (`requireAuth`, `loginPath`), code-split router configuration, QueryClient defaults, Mantine theme, and app bootstrap |
+| `tests/` | Unit, component, adapter, and opt-in live API smoke tests (`api.test.ts`, `demo.test.ts`, `lib.test.ts`, `components.test.tsx`, `live.test.ts`) plus jsdom setup (`setup.ts`, `utils.tsx`) |
+
+#### Routing and Authentication Guard
+
+- `frontend/src/routes.ts` configures React Router v7's `createBrowserRouter` with `AppLayout` as the root layout, `RouteErrorPage` as the `ErrorBoundary`, and `PageLoader` as `HydrateFallback`.
+- All content pages except `NotFoundPage` are lazily imported via the `page(...)` helper so each route bundle is code-split.
+- Protected routes (`/sell`, `/auctions/:id/edit`, `/my-auctions`, `/finance`, `/profile`) are grouped under the `requireAuth` loader (`frontend/src/auth.ts`). Calling `queryClient.ensureQueryData(sessionQuery)` inside a route loader avoids race conditions during sign-out/account deletion, redirecting guests to `/login?from=<path>`. If the backend is unreachable during the session check, the loader lets `AppLayout` render the `QueryError` banner with retry rather than falsely redirecting to `/login`.
+
+#### Server State, Caching, and Live Updates
+
+- **Unified `Api` boundary & modes**: `frontend/src/api/client.ts` exports `api: Api` selected by `VITE_API_MODE` (`createLiveApi` when `"live"`, otherwise `createDemoApi`). `createLiveApi` uses `fetch(..., { credentials: "include" })` against `VITE_API_BASE_URL` (default `/api`, proxied in Vite dev mode to `http://localhost:8080` per `frontend/vite.config.ts`) and parses RFC 9457 problem details (`detail`, `title`, `message`, `errors`) into `ApiError`.
+- **Query defaults & retry policy (`frontend/src/queryClient.ts`)**: Queries default to `staleTime: 15_000` (with `Infinity` for `sessionQuery` and `useAiStatus`). Retries are suppressed for `4xx` `ApiError` responses and capped at 2 attempts for network or `5xx` failures.
+- **Mutations & partial upload recovery (`frontend/src/api/mutations.ts`)**:
+  - `useLogin` and `useRegister` reset all cached queries so user-dependent flags (`isLeading`, `isMine`) refresh immediately; `useLogout` and `useDeleteAccount` navigate to `/` before resetting queries.
+  - `usePlaceBid` and `useAuctionAction` invalidate `queryKeys.auctions`, `queryKeys.balance`, and `queryKeys.transactions` (`usePlaceBid` uses `onSettled` so rejected bids still refresh the latest price).
+  - `useSaveAuction` creates or updates the auction first, reports `savedId` back to `AuctionForm`, and then uploads queued PNG files sequentially; if an image upload fails, it throws `PartialUploadError` so retrying saves/uploads against the existing auction ID rather than creating duplicates.
+- **Real-time updates (`frontend/src/hooks/useLiveUpdates.ts`)**: Subscribes via `EventSource` to `/api/auctions/events` (filtered browse view) or `/api/auctions/{id}/events` (detail view), listening for `auction.created`, `auction.updated`, `auction.deleted`, `bid.placed`, `auction.closed`, and `auction.cancelled`. Incoming events invalidate `queryKeys.auctions` and `queryKeys.balance`; connection errors render `LiveUpdatesAlert` with a manual refresh trigger.
+- **URL-backed discovery state (`frontend/src/hooks/useAuctionFilters.ts`)**: Filter fields (`q`, `minPrice`, `maxPrice`, `status`, `tags`, `tagMode`, `startsAfter`, `endsBefore`, `sort`) and the client-side `page` index live in `URLSearchParams`, resetting `page` whenever any filter changes.
+
+#### Forms, Validation, and Shared Rules
+
+- **Shared limits (`frontend/src/lib/limits.ts`)**: Mirrors backend constraints (`AUCTION_NAME_MAX = 120`, `AUCTION_DESCRIPTION_MAX = 5000`, `USER_NAME_MAX = 100`, `PASSWORD_MIN = 12`, `MONEY_MAX = Number.MAX_SAFE_INTEGER`, `IMAGE_MAX_BYTES = 5 MiB`, `IMAGE_MIME = "image/png"`, `AI_PHOTOS_MAX = 10`).
+- **Tag normalization (`frontend/src/lib/tags.ts`)**: Mirrors `ListingRules` (`&` -> `" and "`, collapsed whitespace, lowercase, max 30 chars of letters/digits/spaces/hyphens) and maps AI-suggested tags back to canonical category spellings (`toCategorySpelling`).
+- **Image handling (`PhotoPicker.tsx`, `FilePreview.tsx`)**: Accepts PNG files up to 5 MB via Mantine `Dropzone`, previews queued files using `URL.createObjectURL` (revoked on image `onLoad`), and strips/ignores device filenames in UI labels.
+
+#### Build, Demo Mode, and Testing
+
+- **Toolchain (`frontend/package.json`, `frontend/vite.config.ts`)**: Uses `vite-plus` (`vp`) for development (`vp dev` with `/api` proxy), type-aware linting (`vp lint` with `react`, `typescript`, `oxc`, and `vite-plus` plugins), React Compiler (`babel-plugin-react-compiler`), production builds (`tsc -b && vp build`), and test execution (`vp test run`).
+- **Browser-only demo mode (`frontend/src/api/demo.ts`)**: Persists accounts, seeded auctions, bids, balances, and transactions in `localStorage` (`auction-house.demo.v3`), hashes passwords with salted SHA-256 via Web Crypto, throws `ApiError` with HTTP-aligned status codes so `QueryClient` retry logic matches live mode, provides deterministic non-AI listing suggestions, and simulates live updates via `storage` events and periodic polling.
+- **Test suite (`frontend/tests/`)**:
+  - `lib.test.ts`: pricing/commission rounding, tag normalization, URL filter serialization, date conversion, redirect safety, and Zod auth/auction schemas.
+  - `api.test.ts`: `createLiveApi` query serialization, `FormData` uploads, ProblemDetails parsing, and `EventSource` subscription lifecycle against mocked `fetch`/`EventSource`.
+  - `demo.test.ts`: end-to-end demo adapter workflows (auth, deposits/withdrawals, bidding, holds, early close/cancel, and account deletion constraints) against an in-memory `Storage`.
+  - `components.test.tsx`: React Testing Library + `jsdom` rendering tests for `AuctionCard`, `AuctionTiming`, `EmptyState`, `QueryError`, and `StatusBadge`.
+  - `live.test.ts`: opt-in smoke test (`VITE_API_BASE_URL=... vp test run tests/live.test.ts`) exercising every REST endpoint and both SSE streams against a running backend.
 
 ## Deployment Guide
 
 From the beginning, it was a core requirement to design and implement the web application in a way that it can be seamlessly deployed on any containerization platform. For this reason, there are no other constraints on the runtime.
+
+Additionally, when building straight from source before deploying the application, the frontend needs to be bundled via Vite, for which **Node.js** v26.13.1, `pnpm` 12.18.0 (or a compatible Node.js package manager), **Vite+** v1.5.0 are required.
 
 System requirements:
 
