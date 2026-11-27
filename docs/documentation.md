@@ -372,6 +372,8 @@ Global Header & Navigation
 
 ## Architecture
 
+### Overview
+
 The web application follows a three-layer architecture. This means that it is decomposed into three separate layers: presentation, business logic, and data access.
 
 The Data Accesss Layer (DAL) is concerned with the persistence of data in the application, while the Business Logic Layer (BLL) is responsible for defining the entities of the domain and their relations in the system. Moreover, it also implements the main functionality of the application including the relevant business rules in the domain.
@@ -379,6 +381,11 @@ Finally, the Presentation Layer (PL) is responsible for exposing the business la
 
 In terms of the physical view of the architecture, the web application is similar to its logical view, as it also follows a three-tier architecture, where the tiers are the client, the application, and the data tier, respectively. The client tier is realized by the frontend of the application that connects to, and sends requests (think of queries and commands) the API exposed by the backend -- the single logical entity in the application tier --, which in turn
 The containerized deployment model of the application supports to run the components implementing each tier either next to each other, or in a physically decoupled manner.
+
+An overview of the architecture model and its concretization with specific technologies are visualized on the following diagram.
+
+![Architecture Overview](figures/arch.png)
+*Overview of the application architecture (left) and how it is realized by the used technologies (right).*
 
 ### Database
 
