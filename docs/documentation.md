@@ -31,6 +31,7 @@
   1. Backend Tests
   1. Frontend Tests
   1. Running the Test Suites
+1. Infrastructure
 1. Deployment Guide
   1. Installation Process
 1. Tools
@@ -690,6 +691,26 @@ VITE_API_BASE_URL=https://localhost/api vp test run tests/live.test.ts
 
 For normal development, run the relevant test project or frontend test file first, then run the complete suite before deployment.
 
+## Infrastructure
+
+The application embraces modern DevOps principles and containerization. For this reason, the backend is designed to support being run in containerized environments, thus, it is designed to be self-contained, and it exposes all configuration options through environment variables. Moreover, Docker Compose is used to automate and standardize the deployment of the complete application with all its dependencies set up with reasonable and secure defaults. Finally, scripts aiding deployment are shipped along with the application and the containerized infrastructure descriptions.
+
+Generally, all deployment and infrastructure automation are split into development (`dev`) and production (`prod`) versions. There are separate container images for both that are optimized for their purpose. Moreover, for either version, the Docker Compose stack defines the same services which correspond to an all-in-one reverse proxy and a web server (NGINX), an instance of a relational database manager system (PostgreSQL), an object storage (Garage), and the application server backend itself. Note that there are also services that act like jobs that run to completion and are responsible for setting up and configuring other services.
+
+TODO: describe the ideas behind each Dockerfile
+
+TODO: describe the rationale behind the two separate Compose files.
+
+TODO: describe Postgres specifics
+
+TODO: describe Garage specifics (e.g., no IaC bucket creation)
+
+TODO: describe job-like run-to-completion services
+
+TODO: describe persistent data management with Docker volumes
+
+TODO: describe network separation with Docker networks
+
 ## Deployment Guide
 
 From the beginning, it was a core requirement to design and implement the web application in a way that it can be seamlessly deployed on any containerization platform. For this reason, there are no other constraints on the runtime.
@@ -736,6 +757,10 @@ Doing it by hand instead is equivalent: copy `.env.example` to `.env` and fill i
 > [!IMPORTANT]
 > The `.env` file holds production secrets. It is git-ignored; keep it out of version control and restrict its file permissions.
 
+As a next step, build the source files of the frontend with Vite+. This step requires the variables `VITE_API_MODE` and `VITE_API_BASE_URL` to be set to appropriate values in the environment when invoking the build command. Fox example, when building the frontend for a production deployment with HTTPS on, and `auctionhouse.local` being the domain name used to serve the application, the following command builds with the corresponding settings: `VITE_API_MODE=live VITE_API_BASE_URL=https://auctionhouse.local/api vpr build`
+
+Finally, the the Docker Compose-based stack can be deployed via `docker compose -f compose.prod.yaml up -d`. Additionally, if the Docker images for the backend service and the auxiliary setup jobs have not yet been built or acquired from elsewhere, the `--build` flag can be passed as well to enable Docker Compose to build the images from source, resulting in the command: `docker compose -f compose.prod.yaml up -d --build`.
+
 ## Tools
 
 The project is built and maintained with the following tools.
@@ -750,7 +775,12 @@ The project is built and maintained with the following tools.
 
 ## Summary
 
-TODO
+In our work, we designed an online auction house web application with real-time content update functionalities. The application makes it possible for users to create browse, modify, and delete auctions, and to bid on them.
+
+Architecturally, the application is built up as a three-tier application with the backend internally also structured into three layers (forming a three-layer architecture in terms of the logical view). TODO: have a sentence about each tier.
+
+Throughout the work, we incrementally adjusted the architecture's documentation side by side with any changes to the code in order to keep it up-to-date at all times. While, the implementation work was accelerated by powerful agentic coding tools, we rigorously reviewed all changes that the tools generated, and take all responsibility for that. We have put a special emphasis on testing and verifying the implementation's behavior against the expected functionality prescribed by the specification, as we believe that such activities that help reasoning about code correctness easier without hindering scalability are quickly gaining more importance due to the rise of agentic coding. To this end, we have created many dynamic tests for both the front- and the backend, and additionally, used basic static verification tools to complement them.
+As a result, we have created a reliabily working solution that, to the extent of the specification (i.e., excluding functionalities that were intentionally left out due to the scope this project), the artifacts of the project (frontend bundles, backend binaries or container images, deployment files) are considered production ready.
 
 ## Future Work
 
