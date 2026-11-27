@@ -24,7 +24,12 @@
     1. Routing and Authentication Guard
     1. Server State, Caching, and Live Updates
     1. Forms, Validation, and Shared Rules
-    1. Build, Demo Mode, and Testing
+    1. Build and Demo Mode
+1. Testing
+  1. Testing Strategy
+  1. Backend Tests
+  1. Frontend Tests
+  1. Running the Test Suites
 1. Deployment Guide
   1. Installation Process
 1. Tools
@@ -612,16 +617,67 @@ The frontend is a React 19 + TypeScript single-page application (SPA) built with
 - **Tag normalization (`frontend/src/lib/tags.ts`)**: Mirrors `ListingRules` (`&` -> `" and "`, collapsed whitespace, lowercase, max 30 chars of letters/digits/spaces/hyphens) and maps AI-suggested tags back to canonical category spellings (`toCategorySpelling`).
 - **Image handling (`PhotoPicker.tsx`, `FilePreview.tsx`)**: Accepts PNG files up to 5 MB via Mantine `Dropzone`, previews queued files using `URL.createObjectURL` (revoked on image `onLoad`), and strips/ignores device filenames in UI labels.
 
-#### Build, Demo Mode, and Testing
+#### Build and Demo Mode
 
 - **Toolchain (`frontend/package.json`, `frontend/vite.config.ts`)**: Uses `vite-plus` (`vp`) for development (`vp dev` with `/api` proxy), type-aware linting (`vp lint` with `react`, `typescript`, `oxc`, and `vite-plus` plugins), React Compiler (`babel-plugin-react-compiler`), production builds (`tsc -b && vp build`), and test execution (`vp test run`).
 - **Browser-only demo mode (`frontend/src/api/demo.ts`)**: Persists accounts, seeded auctions, bids, balances, and transactions in `localStorage` (`auction-house.demo.v3`), hashes passwords with salted SHA-256 via Web Crypto, throws `ApiError` with HTTP-aligned status codes so `QueryClient` retry logic matches live mode, provides deterministic non-AI listing suggestions, and simulates live updates via `storage` events and periodic polling.
-- **Test suite (`frontend/tests/`)**:
-  - `lib.test.ts`: pricing/commission rounding, tag normalization, URL filter serialization, date conversion, redirect safety, and Zod auth/auction schemas.
-  - `api.test.ts`: `createLiveApi` query serialization, `FormData` uploads, ProblemDetails parsing, and `EventSource` subscription lifecycle against mocked `fetch`/`EventSource`.
-  - `demo.test.ts`: end-to-end demo adapter workflows (auth, deposits/withdrawals, bidding, holds, early close/cancel, and account deletion constraints) against an in-memory `Storage`.
-  - `components.test.tsx`: React Testing Library + `jsdom` rendering tests for `AuctionCard`, `AuctionTiming`, `EmptyState`, `QueryError`, and `StatusBadge`.
-  - `live.test.ts`: opt-in smoke test (`VITE_API_BASE_URL=... vp test run tests/live.test.ts`) exercising every REST endpoint and both SSE streams against a running backend.
+
+## Testing
+
+### Testing Strategy
+
+The test suites verify behavior at several levels:
+
+- **Unit tests** isolate backend services and utilities, replacing repositories and external dependencies with substitutes.
+- **API tests** start the ASP.NET Core application through `WebApplicationFactory` and exercise HTTP endpoints with a real test server and the in-process mock data.
+- **Frontend tests** cover pure functions, API and demo adapters, and rendered React components without requiring the deployed application.
+- **Live tests** provide an opt-in end-to-end check against a separately running backend.
+
+Tests are intended to fail close to the component that introduced a defect. High-value cases include authentication, bid and balance invariants, auction lifecycle transitions, request validation, media uploads, real-time events, and account deletion restrictions.
+
+### Backend Tests
+
+The backend test projects use xUnit and .NET 10:
+
+- `AuctionHouse.Unit.Tests` tests business services such as auctions, bids, and users. NSubstitute provides repository and unit-of-work substitutes, allowing each test to assert that the service enforces rules and makes the correct persistence calls.
+- `AuctionHouse.Api.Tests` contains HTTP-level tests for authentication, current-user operations, auction reads and management, media uploads, bids, and server-sent events. `ApiTestBase` creates a `WebApplicationFactory` client and provides buyer and seller login helpers.
+- `AuctionHouse.Tests` covers shared backend utilities and services, including listing-suggestion behavior and AI image shrinking.
+
+API tests use the application's mock mode and seeded users, so they do not require PostgreSQL or Garage to run. External AI behavior is isolated by mocks or deterministic test data.
+
+### Frontend Tests
+
+The suite in `frontend/tests/` runs in a jsdom environment and uses Vitest-compatible Vite+ test execution:
+
+- `lib.test.ts` verifies pricing and commission rounding, tag normalization, URL filter serialization, date conversion, redirect safety, and Zod form schemas.
+- `api.test.ts` verifies live API query serialization, `FormData` uploads, RFC 9457 problem-detail parsing, and `EventSource` lifecycle behavior with mocked browser APIs.
+- `demo.test.ts` exercises demo-mode authentication, deposits and withdrawals, bidding, holds, early close and cancellation, and account-deletion constraints against an in-memory `Storage`.
+- `components.test.tsx` uses React Testing Library to render auction cards and timing, empty states, query errors, and status badges.
+- `live.test.ts` is an opt-in smoke test. When a live backend is available, it exercises every REST endpoint and both auction event streams.
+
+### Running the Test Suites
+
+Run the complete backend suite from the repository root:
+
+```sh
+dotnet test backend/AuctionHouse.slnx
+```
+
+Run the frontend unit, adapter, demo-mode, and component tests:
+
+```sh
+cd frontend
+vp test run
+```
+
+The live frontend test requires a running backend and a configured API base URL:
+
+```sh
+cd frontend
+VITE_API_BASE_URL=https://localhost/api vp test run tests/live.test.ts
+```
+
+For normal development, run the relevant test project or frontend test file first, then run the complete suite before deployment.
 
 ## Deployment Guide
 
