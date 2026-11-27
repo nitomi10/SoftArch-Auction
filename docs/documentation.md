@@ -3,6 +3,7 @@
 ## Table of Contents
 
 1. Table of Contents
+1. Introduction
 1. Data Model
   1. Conceptual Entities
   1. Entity-Relation Diagram
@@ -36,6 +37,14 @@
 1. Summary
 1. Future Work
 1. References
+
+## Introduction
+
+Auction House is a web application built to conduct real-time, English-style online auctions on a unified platform. Following the project specification, the software is designed to support the full auction lifecycle-publishing, listing, modifying, deleting, closing, and bidding on auctions, even under a large volume of listings and attached documents, while leaving user and content moderation outside the scope of the project.
+
+To use the platform, visitors can browse, search, filter, and sort auctions or inspect individual item details and anonymous bid histories, with changes delivered live via Server-Sent Events. Signed-in users manage their profile and simulated HUF balance through deposits and withdrawals, publish new auctions with schedules, pricing rules, tags, and PNG photos (optionally using AI to suggest a title, description, and tags from uploaded images), and place bids where the bid amount plus a 5% buyer fee is held until outbid, cancelled, or settled. Sellers can edit or delete upcoming auctions and close or cancel active ones, while expired auctions are settled automatically.
+
+The system follows a three-tier architecture (and inside the backend, a three-layer), with containerization as the first-class deployment model, consisting of a React single-page frontend, an ASP.NET Core backend API, a PostgreSQL relational database, S3-compatible object storage (Garage) for auction images, and an nginx reverse proxy for TLS termination and static asset serving in production. Packaged with Docker and Docker Compose, it runs across GNU/Linux, Windows Server, or cloud and container orchestration platforms, requiring only a standard web browser on the client side.
 
 ## Data Model
 
