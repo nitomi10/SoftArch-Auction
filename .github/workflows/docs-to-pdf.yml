@@ -6,13 +6,141 @@ on:
     paths:
       - 'docs/**.md'
       - 'docs/figures/**.png'
+      - 'docs/figures/**.puml'
+      - 'docs/figures/**.er'
+      - 'docs/figures/**.drawio'
 
 jobs:
+  changes:
+    name: Detect Changed Diagram Sources
+    runs-on: ubuntu-latest
+    outputs:
+      puml: ${{ steps.filter.outputs.puml }}
+      er: ${{ steps.filter.outputs.er }}
+      drawio: ${{ steps.filter.outputs.drawio }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            puml:
+              - 'docs/figures/**.puml'
+            er:
+              - 'docs/figures/**.er'
+            drawio:
+              - 'docs/figures/**.drawio'
+
+  puml-to-png:
+    name: Build PlantUML Diagrams
+    runs-on: ubuntu-latest
+    needs:
+      - changes
+    if: needs.changes.outputs.puml == 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PlantUML
+        run: sudo apt-get update && sudo apt-get install -y plantuml
+      - name: Convert PlantUML diagrams to PNG
+        run: |
+          mkdir -p puml-figures
+          shopt -s nullglob
+          for file in docs/figures/*.puml; do
+            name="$(basename "${file%.puml}")"
+            plantuml -tpng -pipe < "$file" > "puml-figures/${name}.png"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: puml-figures
+          path: puml-figures/*.png
+          overwrite: true
+
+  erd-to-png:
+    name: Build ER Diagrams
+    runs-on: ubuntu-latest
+    needs:
+      - changes
+    if: needs.changes.outputs.er == 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Convert ER diagrams to PNG
+        run: |
+          mkdir -p erd-figures
+          shopt -s nullglob
+          for file in docs/figures/*.er; do
+            name="$(basename "${file%.er}")"
+            docker run --rm -i ghcr.io/burntsushi/erd:latest -f png < "$file" > "erd-figures/${name}.png"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: erd-figures
+          path: erd-figures/*.png
+          overwrite: true
+
+  drawio-to-png:
+    name: Build Draw.io Diagrams
+    runs-on: ubuntu-latest
+    needs:
+      - changes
+    if: needs.changes.outputs.drawio == 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Convert Draw.io diagrams to PNG
+        run: |
+          mkdir -p drawio-figures
+          shopt -s nullglob
+          for file in docs/figures/*.drawio; do
+            name="$(basename "${file%.drawio}")"
+            docker run --rm -v "${PWD}:/data" rlespinasse/drawio-desktop-headless:v1 --export --format png --scale 3 --output "drawio-figures/${name}.png" "$file"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drawio-figures
+          path: drawio-figures/*.png
+          overwrite: true
+
+  commit-re-exports:
+    name: Detect Changes in Re-exported Figures and Commit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - puml-to-png
+      - erd-to-png
+      - drawio-to-png
+    if: >-
+      !failure() && !cancelled() && (
+        needs.puml-to-png.result == 'success' ||
+        needs.erd-to-png.result == 'success' ||
+        needs.drawio-to-png.result == 'success'
+      )
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*-figures'
+          path: docs/figures
+          merge-multiple: true
+      - name: Commit and push changes
+        uses: devops-infra/action-commit-push@v1.5.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          commit_message: "Re-export figures: '${{ github.event.head_commit.message }}'"
+
   docs-to-pdf:
     name: Build PDF
     runs-on: ubuntu-latest
+    needs:
+      - commit-re-exports
+    if: '!failure() && !cancelled()'
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: needs.commit-re-exports.result == 'success'
+        with:
+          pattern: '*-figures'
+          path: docs/figures
+          merge-multiple: true
       - uses: baileyjm02/markdown-to-pdf@v1
         with:
           input_dir: docs
