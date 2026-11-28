@@ -143,13 +143,14 @@ export function createLiveApi(base = "/api"): Api {
     },
     aiStatus: () => request("/ai/status"),
     subscribe(id, filters, onChange, onError) {
+      const url = `${root}${id === null ? `/auctions/events${query(filters)}` : `${auctionPath(id)}/events`}`;
       let events: EventSource;
       try {
-        events = new EventSource(
-          `${root}${id === null ? `/auctions/events${query(filters)}` : `${auctionPath(id)}/events`}`,
-          { withCredentials: true },
+        events = new EventSource(url, { withCredentials: true });
+      } catch (error: unknown) {
+        console.log(
+          `An error arose while subscribing to "${url}": ${JSON.stringify(error, null, 2)}`,
         );
-      } catch {
         onError();
         return () => {};
       }
@@ -162,7 +163,14 @@ export function createLiveApi(base = "/api"): Api {
         "auction.cancelled",
       ];
       const change = () => onChange();
-      const error = () => onError();
+      const error = function (this: EventSource, error: Event) {
+        console.log(
+          `An error arose receiving an SSE event: ${JSON.stringify(error, null, 2)} (event source: ${JSON.stringify(this, null, 2)})`,
+        );
+        // An EventSource emits "error" before retrying transient failures. Only surface
+        // the disconnected state when the browser has stopped retrying the stream.
+        if (this.readyState === EventSource.CLOSED) onError();
+      };
       names.forEach((name) => events.addEventListener(name, change));
       events.addEventListener("error", error);
       return () => {

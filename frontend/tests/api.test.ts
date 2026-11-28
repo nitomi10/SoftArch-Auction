@@ -275,7 +275,9 @@ describe("live error handling", () => {
 describe("named server-sent events", () => {
   class FakeEventSource extends EventTarget {
     static latest: FakeEventSource;
+    static readonly CLOSED = 2;
     close = vi.fn();
+    readyState = FakeEventSource.CLOSED;
     url: string;
     options: EventSourceInit;
 
@@ -323,6 +325,19 @@ describe("named server-sent events", () => {
     events.dispatchEvent(new Event("error"));
     expect(changed).toHaveBeenCalledTimes(names.length);
     expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it("does not report a disconnect while EventSource is retrying a transient error", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const failed = vi.fn();
+    const stop = api.subscribe(null, {}, vi.fn(), failed);
+    const events = FakeEventSource.latest;
+
+    events.readyState = 0; // EventSource.CONNECTING: the browser will reconnect automatically.
+    events.dispatchEvent(new Event("error"));
+
+    expect(failed).not.toHaveBeenCalled();
+    stop();
   });
 
   it("builds the detail stream URL and omits unrelated list filters", () => {
