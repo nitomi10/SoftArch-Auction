@@ -1,105 +1,104 @@
-# Követelményspecifikáció
-*Online aukció rendszer készítése - Szoftverarchitektúrák tárgy házi feladat*
+# Requirements Specification
+*Building an Online Auction System - Software Architectures course homework*
 
-## Rövid feladatkiírás
+## Brief Task Description
 
-Az elkészítendő szoftver egy webalkalmazás, amely képes online valósidejű aukciók véghezvitelére (aukciók kiírására, listázására, módosítására, törlésére, lezárására, aukciókon való licitálásra stb.).
+The software to be developed is a web application capable of conducting real-time online auctions (creating, listing, modifying, deleting, and closing auctions, bidding on auctions, etc.).
 
-Az aukciók és a felhasználók tevékenységének moderálása nem képezi jelen projekt témáját. Az elkészítendő szoftver célja az nagy mennyiségű aukció online lebonyolításának biztosítása sok dokumentum esetén. Bővebb leírás a feladatleírás részben olvasható.
+Moderating auctions and user activity is outside the scope of this project. The goal of the software is to enable large numbers of auctions to be conducted online, even when many documents are involved. A more detailed description can be found in the Detailed Task Description section.
 
-## A fejlesztői csapat
-A csapat tagjai:
+## The Development Team
+Team members:
 
-| csapattag neve  | Neptun-kód  | E-mail cím  |
+| Team member name  | Neptun code  | E-mail address  |
 | :---- | :---- | :---- |
 | Niethammer Tamás | UXLVRE  | niethammer.tomi@gmail.com  |
 | Szatmáry Zoltán |  AIO6BZ | szatmary.zoltan@edu.bme.hu |
 | Szabó Gergő István | YBKOCW | szabo.gergoistvan@edu.bme.hu |
 | Szijártó Marcal | KEUGC6 | szijarto.marcal@edu.bme.hu |
 
-A csapatban dedikált szerepek kiosztását a csapat kis mérete miatt nem tartottuk fontosnak.
+Given the small size of the team, we did not consider it important to assign dedicated roles within the team.
 
-## Részletes feladatleírás
+## Detailed Task Description
 
-A projekt során célunk egy olyan webalkalmazás készítése, amely képes *Angol árverés* típusú, online aukciók egységes weboldalon történő kezelésére. A felhasználók bejelentkezés után képesek az aukciók kezelésére, hozzájuk tartozó licitek és saját aukcióik tárolására.
+Our goal in this project is to build a web application capable of managing *English auction* type online auctions on a unified website. After logging in, users can manage auctions and have their associated bids and their own auctions stored.
 
 
 ### Use Case Diagram
 
-A feladatkiírásban írtak szemléltetésére az alábbiakban látható use case diagram szolgál segítségül.
+The use case diagram below helps illustrate what is described in the task description.
 
 ![Use Case](figures/use_case.png)
 
-### Leírás
+### Description
 
-A rendszerben a felhasználót a következő tulajdonságok jellemzik:
+In the system, users are characterized by the following properties:
 
-- Egy felhasználó **regisztrálhat** a rendszerbe, mely során megadja az *adatait*.
-  - *név*: a felhasználó teljes neve
-  - *e-mail cím*: a felhasználó azonosítását szolgáló, egyedi e-mail cím
-  - *jelszó*: a felhasználó azonosítását szolgáló jelszó
-  <!-- TODO: eldönteni, hogy ezen a ponton kell-e többet írni, pl. ha OAuth2-t szeretnénk használni -->
-- Egy felhasználó **bejelentkezhet** a rendszerbe, mely során megadja az *azonosító adatait*.
-- Egy felhasználó **kijelentkezhet** a rendszerből, mely során a rendszer megszünteti a felhasználó azonosítását.
-- Egy felhasználó **megtekintheti** a saját adatait, mely során a rendszer megjeleníti az *adatait*.
-- Egy felhasználó **módosíthatja** a saját adatait, mely során megváltoztathatja az *adatait*.
-- Egy felhasználó **törölheti** a saját fiókját, mely során a rendszer megszünteti a felhasználó azonosítását és törli a felhasználó adatait.
-  - A felhasználó nem törölheti a fiókját, ha az aukciókban licitet tett, és az aukciók még nem zárultak le.
-  - Törlés esetén a felhasználó által kiírt aukciók az aukció kezdete előtt törlésre kerülnek, az aukció kezdete után pedig az aukció eredménytelenül zárul, a legutóbbi licitet tevő vásárló egyenlegén a rendszer feloldja a zárolt összeget.
-- Egy felhasználó **feltöltheti** a saját egyenlegét, mely során a rendszer a felhasználó egyenlegét növeli a feltöltött összeggel.
-- Egy felhasználó **kiutalhatja** a saját egyenlegét, mely során a rendszer a felhasználó egyenlegét csökkenti a kiutalt összeggel.
+- A user can **register** in the system, providing their *details* in the process.
+  - *name*: the user's full name
+  - *e-mail address*: a unique e-mail address used to identify the user
+  - *password*: a password used to authenticate the user
+- A user can **log in** to the system, providing their *credentials* in the process.
+- A user can **log out** of the system, whereupon the system ends the user's authenticated session.
+- A user can **view** their own details, whereupon the system displays their *details*.
+- A user can **modify** their own details, changing their *details* in the process.
+- A user can **delete** their own account, whereupon the system ends the user's authenticated session and deletes the user's data.
+  - A user cannot delete their account if they have placed bids on auctions that have not yet closed.
+  - Upon deletion, auctions created by the user are deleted if they have not started yet; auctions that have already started close without a result, and the system releases the amount held on the balance of the buyer who placed the most recent bid.
+- A user can **deposit** to their own balance, whereupon the system increases the user's balance by the deposited amount.
+- A user can **withdraw** from their own balance, whereupon the system decreases the user's balance by the withdrawn amount.
 
-A rendszerben az aukciót a következő tulajdonságok jellemzik:
+In the system, auctions are characterized by the following properties:
 
-- Egy felhasználó (a továbbiakban: *eladó*) **kiírhat** egy *aukciót*, melynek során megadja az *aukció adatait*.
-  - *kikiáltási ár*: forintban meghatározott ár, melynél alacsonyabb licit nem elfogadható
-  - *licitlépcső*: forintban meghatározott minimum összeg, amennyivel a a legutóbbi licitösszegnél (annak híján a kikiáltási árnál) nagyobb licitet kell adnia a következő licitet tevő vásárlónak
-  - *név*: az eladni kívánt tárgy neve
-  - *leírás*: szabadszöveges leírás
-  <!-- - *címkék*: már meglévő vagy újonnan létrehozott, a tárgy jellegét, kategóriáját leíró  címkék listája (maximum 5) -->
-  - *képek*: PNG formátumú képfájlok (max. 5 MB méretű)
-  - *aukció kezdete*: pontos dátum és idő, mely előtt az aukcióra licit nem tehető
-  - *aukció vége*: pontos dátum és idő, mely után az aukcióra licit nem tehető
-- A kiírás során az eladó opcionálisan használhat **mesterséges intelligencia alapú feldolgozást**, mely a feltöltött kép alapján beállítja a tárgy nevét és rövid leírását, amennyiben azok még nincsenek kitöltve.
-- A kiírást követően az aukció azonnal **megjelenik** a nyilvántartásban böngészhető aukciók között.
-- Az eladó az aukció adatait **módosíthatja** a kiírást követően.
-- Az aukció kezdetét követően az aukció adatai nem módosíthatók.
-- Az eladó az aukciót háromféleképpen **törölheti**:
-  - Az aukció kezdete előtt törléssel, mely esetben azonnal eltávolítja a rendszer az aukciót a nyilvántartásból.
-  - Az aukció kezdete után idő előtti megszüntetéssel, mely esetben az aukció eredménytelenül zárul, több licitet nem tehetnek vásárlók az aukcióra, a rendszer pedig feloldja a legutóbb licitet tevő vásárló egyenlegén a zárolt összeget.
-  - Az aukció kezdete után idő előtti lezárással, mely esetben a legutóbbi licitet tevő vásárló **nyeri** az aukciót, ha volt ilyen, különben eredménytelenül zárul az aukció.
-- Egy aukció *aktív* egy adott időpillanatban, ha az adott időpillanatban az aukció kezdete már elmúlt, az aukció vége pedig még nem következett be, továbbá az aukciót nem törölte az eladó.
+- A user (hereinafter: *seller*) can **create** an *auction*, providing the *auction details* in the process.
+  - *starting price*: a price specified in HUF; bids lower than this are not accepted
+  - *bid increment*: a minimum amount specified in HUF by which the next bidding buyer's bid must exceed the most recent bid amount (or, if there is none, the starting price)
+  - *name*: the name of the item to be sold
+  - *description*: a free-text description
+  <!-- - *tags*: a list of existing or newly created tags describing the nature and category of the item (maximum 5) -->
+  - *images*: image files in PNG format (max. 5 MB in size)
+  - *auction start*: an exact date and time before which no bids can be placed on the auction
+  - *auction end*: an exact date and time after which no bids can be placed on the auction
+- When creating an auction, the seller can optionally use **AI-based processing**, which sets the item's name and short description based on the uploaded image, if these have not been filled in yet.
+- Once created, the auction immediately **appears** among the browsable auctions in the registry.
+- The seller can **modify** the auction details after creation.
+- After the auction has started, its details can no longer be modified.
+- The seller can **delete** the auction in three ways:
+  - By deleting it before the auction starts, in which case the system immediately removes the auction from the registry.
+  - By cancelling it prematurely after the auction has started, in which case the auction closes without a result, buyers can no longer place bids on it, and the system releases the amount held on the balance of the buyer who placed the most recent bid.
+  - By closing it prematurely after the auction has started, in which case the buyer who placed the most recent bid **wins** the auction, if there is one; otherwise the auction closes without a result.
+- An auction is *active* at a given moment if, at that moment, the auction start has already passed, the auction end has not yet been reached, and the seller has not deleted the auction.
 
-- Egy felhasználó a kiírt aukciók listájában, nyilvántartásában **élőben nyomonkövetheti** és **böngészheti** az aukciókat, amely magában foglalja:
-  - aukciók **keresését** azok adatai alapján (szabadszavas keresés az aukciók bármely adata alapján);
-  - aukciók **szűrését**:
-    - címkéik alapján:
-      - egy megadott címkével ellátott
-      - több megadott címke mindegyikével ellátott ("ÉS kapcsolat”)
-      - több megadott címke valamelyikével ellátott ("VAGY kapcsolat”)
-    - ártartomány alapján
-    - időtartomány alapján
-  - új, a keresési feltételeknek megfelelő aukciók **automatikus megjelenítését**.
+- In the list (registry) of created auctions, a user can **follow** auctions **live** and **browse** them, which includes:
+  - **searching** auctions by their details (free-text search across any of the auction details);
+  - **filtering** auctions:
+    - by their tags:
+      - tagged with a single specified tag
+      - tagged with all of several specified tags ("AND relation")
+      - tagged with any of several specified tags ("OR relation")
+    - by price range
+    - by time range
+  - **automatic display** of new auctions that match the search criteria.
 
-- Egy felhasználó (a továbbiakban: *vásárló*) **licitálhat**, azaz *licitet* tehet egy aukcióra egy meghatározott *licitösszegben*, amennyiben teljesülnek a következő feltételek
-  - az aukció *aktív*,
-  - a *licitösszeg* nagyobb vagy egyenlő az aukcióra a legutóbbi licittételnél megadott licitösszeg és az aukcióhoz meghatározott *licitlépcső* összegénél
-  - és a vásárló *egyenlege* biztosít fedezetet a *licithez*, azaz nagyobb vagy egyenlő az *egyenleg* a *licitösszeg* és a tranzakció után a platformnak fizetendő *jutalék* együttes összegénél.
-- Sikeres licitálás esetén a rendszer zárolja a vásárló egyenlegéből a licitösszeget és a jutalékot, ezzel egy időben pedig az aukcióra legutóbb licitet tevő vásárló zárolását a rendszer **feloldja**, a zárolt összeget **visszatéríti**.
+- A user (hereinafter: *buyer*) can **bid**, i.e. place a *bid* on an auction with a specific *bid amount*, provided that the following conditions are met:
+  - the auction is *active*,
+  - the *bid amount* is greater than or equal to the sum of the bid amount of the most recent bid on the auction and the *bid increment* defined for the auction,
+  - and the buyer's *balance* covers the *bid*, i.e. the *balance* is greater than or equal to the combined sum of the *bid amount* and the *commission* payable to the platform after the transaction.
+- Upon a successful bid, the system places a hold on the bid amount and the commission from the buyer's balance, and at the same time **releases** the hold of the buyer who previously placed the most recent bid on the auction, **refunding** the held amount.
 
-- **Sikerrel zárul** egy aukció, ha volt licitet tevő vásárló, és az aukció az aukció végét elérte vagy idő előtt lezárult.
-  - A sikeres zárást követően a legutóbbi licitet tevő vásárló a *nyertes*.
-  - Zárás után a rendszer a nyertestől levonja az egyenlegéről a legutóbbi licitelése során zárolt összeget és a jutalékot, az eladó egyenlegére pedig jóváírja a vásárló licitösszegét.
-- **Eredménytelenül zárul** egy aukció, ha az aukció az aukció végét elérte vagy idő előtt lezárult, és nem volt licitet tevő vásárló, vagy az aukció az eladó által kezdeményezett, idő előtti megszüntetéssel ért véget.
+- An auction **closes successfully** if there was a bidding buyer and the auction either reached its end or was closed prematurely.
+  - After a successful close, the buyer who placed the most recent bid is the *winner*.
+  - After closing, the system deducts from the winner's balance the amount held during their most recent bid together with the commission, and credits the buyer's bid amount to the seller's balance.
+- An auction **closes without a result** if the auction reached its end or was closed prematurely and there was no bidding buyer, or if the auction ended through premature cancellation initiated by the seller.
 
-## Technikai paraméterek 
+## Technical Parameters 
 
-Az alkalmazás háromrétegű architektúrát követ.
-A backend szerver **ASP.NET Core** alapokon nyugszik, a webes frontend pedig **React.js** technológiára épül, modern komponenskönyvtárakat felhasználva.
-A webes platform melletti döntés a kompatibilitás és a fejlesztés gyorsasága okán született, mivel így a felhasználók bármelyik, népszerű böngészőn keresztül elérhetik az alkalmazást a használt operációs rendszertől függetlenül.
-Az alkalmazás a strukturált adatait egy *relációs adatbázis-kezelő rendszerben (RDBMS)* tárolja, melyhez **PostgreSQL** adatbázis backendet használ.
-Az adatbázist a backend egy *object-relational mapper (ORM)* rendszeren keresztül éri el, melyhez az **Entity Framework (EF) Core**-ra támaszkodik.
-A backend a felhasználók regisztrációjához és bejelentkeztetéshez szükséges hitelesítési infrastruktúrát, illetőleg a kapcsolódó adatmodelleket az **ASP.NET Core Identity**-re építve valósítja meg.
-Az alkalmazás aukciók élő frissítését a .NET **Server-Sent Events** API-t használva végzi.
-A backend mesterséges intelligencia funkciókhoz a **`Microsoft.Extensions.AI`** könyvtárra épít.
-A rendszer kialakítása támogatja, hogy az ipari sztenderdeknek megfelelően, bármelyik felhőplatformon, **GNU/Linux** (pl. Debian 13, Ubuntu Server 26.04, Red Hat Enterprise Linux 10.2) vagy Windows Server alapú on-prem infrastruktúrán könnyen üzemeltethető legyen. Továbbá telepítési modellként a **Docker** vagy **Kubernetes** alapú konténerizációs technológiákat is elsőosztályú célplatformként támogatja.
+The application follows a three-tier architecture.
+The backend server is built on **ASP.NET Core**, while the web frontend is based on **React.js** technology, using modern component libraries.
+The decision in favor of a web platform was made for the sake of compatibility and development speed, as this allows users to access the application through any popular browser, regardless of the operating system they use.
+The application stores its structured data in a *relational database management system (RDBMS)*, using a **PostgreSQL** database backend for this purpose.
+The backend accesses the database through an *object-relational mapper (ORM)* system, relying on **Entity Framework (EF) Core** for this.
+The backend implements the authentication infrastructure required for user registration and login, as well as the related data models, building on **ASP.NET Core Identity**.
+The application performs live updates of auctions using the .NET **Server-Sent Events** API.
+For artificial intelligence features, the backend relies on the **`Microsoft.Extensions.AI`** library.
+The system is designed so that, in line with industry standards, it can be easily operated on any cloud platform, or on on-premises infrastructure based on **GNU/Linux** (e.g. Debian 13, Ubuntu Server 26.04, Red Hat Enterprise Linux 10.2) or Windows Server. Furthermore, as deployment models, it also supports **Docker** or **Kubernetes** based containerization technologies as first-class target platforms.
