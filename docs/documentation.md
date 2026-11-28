@@ -2,44 +2,45 @@
 
 ## Table of Contents
 
-1. Table of Contents
-1. Introduction
-1. Data Model
-  1. Conceptual Entities
-  1. Entity-Relation Diagram
-  1. Entity and Schema Mapping
-  1. Lifecycle and Transaction Scenarios
-1. UI Design
-  1. Sitemap
-  1. Page Design
-1. Architecture
-  1. Overview
-  1. Database
-  1. Backend
-    1. Data Access Layer
-    1. Business Logic Layer
-    1. Sequence Diagrams
-    1. Presentation Layer
-  1. Frontend
-    1. Design Principles and Technology Stack
-    1. Module Architecture
-    1. Routing and Authentication Guard
-    1. Server State, Caching, and Live Updates
-    1. Forms, Validation, and Shared Rules
-    1. Build and Demo Mode
-1. Testing
-  1. Testing Strategy
-  1. Backend Tests
-  1. Frontend Tests
-  1. Running the Test Suites
-1. Security Considerations
-1. Infrastructure
-1. Deployment Guide
-  1. Installation Process
-1. Tools
-1. Summary
-1. Future Work
-1. References
+1. [Table of Contents](#table-of-contents)
+1. [Introduction](#introduction)
+1. [Data Model](#data-model)
+    1. [Conceptual Entities](#conceptual-entities)
+    1. [Entity-Relation Diagram](#entity-relation-diagram)
+    1. [Entity and Schema Mapping](#entity-and-schema-mapping)
+    1. [Lifecycle and Transaction Scenarios](#lifecycle-and-transaction-scenarios)
+1. [UI Design](#ui-design)
+    1. [Sitemap](#sitemap)
+    1. [Page Design](#page-design)
+1. [Architecture](#architecture)
+    1. [Overview](#overview)
+    1. [Database](#database)
+    1. [Backend](#backend)
+        1. [Data Access Layer](#data-access-layer)
+        1. [Business Logic Layer](#business-logic-layer)
+        1. [Sequence Diagrams](#sequence-diagrams)
+        1. [API Specification](#api-specification)
+        1. [Presentation Layer](#presentation-layer)
+    1. [Frontend](#frontend)
+        1. [Design Principles and Technology Stack](#design-principles-and-technology-stack)
+        1. [Module Architecture](#module-architecture)
+        1. [Routing and Authentication Guard](#routing-and-authentication-guard)
+        1. [Server State, Caching, and Live Updates](#server-state-caching-and-live-updates)
+        1. [Forms, Validation, and Shared Rules](#forms-validation-and-shared-rules)
+        1. [Build and Demo Mode](#build-and-demo-mode)
+1. [Testing](#testing)
+    1. [Testing Strategy](#testing-strategy)
+    1. [Backend Tests](#backend-tests)
+    1. [Frontend Tests](#frontend-tests)
+    1. [Running the Test Suites](#running-the-test-suites)
+1. [Security Considerations](#security-considerations)
+1. [Infrastructure](#infrastructure)
+1. [Deployment Guide](#deployment-guide)
+    1. [Installation Process](#installation-process)
+1. [Tools](#tools)
+1. [Summary](#summary)
+1. [Future Work](#future-work)
+1. [References](#references)
 
 ## Introduction
 
@@ -410,7 +411,7 @@ The class groups and their typical relationships are summarized below.
 ![Backend Architecture](figures/backend_arch.png)
 *Backend class groups, responsibilities, and relationships.*
 
-Setting `UseMockServices=true` (launch profile `mock`) runs the API without PostgreSQL or object
+Setting `UseMockServices=true` runs the API without PostgreSQL or object
 storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService`,
 `IUserService` and `IAiDescriptionGenerator` are replaced by in-memory mock implementations. At startup it seeds the accounts buyer@example.com and
 seller@example.com (password "Mock-Password-1"). Data is lost on restart.
@@ -493,7 +494,7 @@ owned and participated auctions. A deletion is rejected when the user has a bid 
 
 ![Account Deletion Sequence](figures/account_deletion_sequence.png)
 
-#### API specification
+#### API Specification
 
 Base path: `/api`. In development the Vite dev server proxies `/api` to `http://localhost:8080`.
 Requests carry the session cookie (`credentials: include`). IDs are 64-bit integers, dates are
