@@ -393,6 +393,8 @@ An overview of the architecture model and its concretization with specific techn
 
 ### Database
 
+Since the business entities are closely related in the system, and due to the domain being sensitive to potential anomalies, the most obvious database type for storing auction-related data is a relational database as it has strong guarantees for transactional behaviors (see also: ACID principles).
+
 ### Backend
 
 The backend follows a three-layer architecture. The API references Business and Data, and Data
