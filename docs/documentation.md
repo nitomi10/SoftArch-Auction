@@ -730,6 +730,9 @@ TODO: mention the use of HTTPS (by the means of having a configured NGINX), secu
 
 ## Infrastructure
 
+![Production Infrastructure](figures/infra.png)
+*An overview of the containerized production infrastructure.*
+
 The application embraces modern DevOps principles and containerization. For this reason, the backend is designed to support being run in containerized environments; thus, it is designed to be a relatively self-contained, and it allows overriding all configuration options through environment variables. Moreover, Docker Compose is used to automate and standardize the deployment of the complete application with all its dependencies set up with reasonable and secure defaults. Finally, scripts aiding deployment are shipped along with the application and the containerized infrastructure descriptions.
 
 Generally, all deployment and infrastructure automation are split into development (`dev`) and production (`prod`) versions. There are separate container images for the custom application services (the backend and the production migrator) that are optimized for their purpose, while the backing services (PostgreSQL and Garage) use the same pinned upstream images in both environments. Moreover, for either version, the Docker Compose stack defines almost the same services, which correspond to an instance of a relational database management system (PostgreSQL), an object storage service (Garage), and the application server backend itself. Finally, in the production deployment, an all-in-one reverse proxy and web server (NGINX) is present for serving the static files of the frontend, terminating TLS, as well as hiding the internal services (of which there may be many replicas to choose from) and load balancing between them. Note that there are also services that act like jobs that run to completion and are responsible for setting up and configuring other services.
