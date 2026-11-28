@@ -631,8 +631,8 @@ The frontend is a React 19 + TypeScript single-page application (SPA) built with
 
 #### Build and Demo Mode
 
-- **Toolchain (`frontend/package.json`, `frontend/vite.config.ts`)**: Uses `vite-plus` (`vp`) for development (`vp dev` with `/api` proxy), type-aware linting (`vp lint` with `react`, `typescript`, `oxc`, and `vite-plus` plugins), React Compiler (`babel-plugin-react-compiler`), production builds (`tsc -b && vp build`), and test execution (`vp test run`).
-- **Browser-only demo mode (`frontend/src/api/demo.ts`)**: Persists accounts, seeded auctions, bids, balances, and transactions in `localStorage` (`auction-house.demo.v3`), hashes passwords with salted SHA-256 via Web Crypto, throws `ApiError` with HTTP-aligned status codes so `QueryClient` retry logic matches live mode, provides deterministic non-AI listing suggestions, and simulates live updates via `storage` events and periodic polling.
+- **Toolchain**: Uses Vite+ (`vp`) for development (`vp dev` with `/api` proxy), type-aware linting (`vp lint` with React, TypeScript, OXC, and Vite+ plugins), React Compiler, production builds (`tsc -b && vp build`), and test execution (`vp test run`).
+- **Browser-only demo mode**: Persists accounts, seeded auctions, bids, balances, and transactions in browser storage, hashes passwords with salted SHA-256 via Web Crypto, throws `ApiError` with HTTP-aligned status codes so query retry logic matches live mode, provides deterministic non-AI listing suggestions, and simulates live updates via browser storage events and periodic polling.
 
 ## Testing
 
@@ -659,13 +659,13 @@ API tests use the application's mock mode and seeded users, so they do not requi
 
 ### Frontend Tests
 
-The suite in `frontend/tests/` runs in a jsdom environment and uses Vitest-compatible Vite+ test execution:
+The frontend suite runs in a jsdom environment and uses Vitest-compatible Vite+ test execution:
 
-- `lib.test.ts` verifies pricing and commission rounding, tag normalization, URL filter serialization, date conversion, redirect safety, and Zod form schemas.
-- `api.test.ts` verifies live API query serialization, `FormData` uploads, RFC 9457 problem-detail parsing, and `EventSource` lifecycle behavior with mocked browser APIs.
-- `demo.test.ts` exercises demo-mode authentication, deposits and withdrawals, bidding, holds, early close and cancellation, and account-deletion constraints against an in-memory `Storage`.
-- `components.test.tsx` uses React Testing Library to render auction cards and timing, empty states, query errors, and status badges.
-- `live.test.ts` is an opt-in smoke test. When a live backend is available, it exercises every REST endpoint and both auction event streams.
+- Pure utility tests verify pricing and commission rounding, tag normalization, URL filter serialization, date conversion, redirect safety, and Zod form schemas.
+- API adapter tests verify live API query serialization, multipart uploads, RFC 9457 problem-detail parsing, and event-stream lifecycle behavior with mocked browser APIs.
+- Demo-mode tests exercise authentication, deposits and withdrawals, bidding, holds, early close and cancellation, and account-deletion constraints against browser storage.
+- Component tests use React Testing Library to render auction cards and timing, empty states, query errors, and status badges.
+- The live smoke test is opt-in. When a live backend is available, it exercises every REST endpoint and both auction event streams.
 
 ### Running the Test Suites
 
@@ -686,10 +686,10 @@ The live frontend test requires a running backend and a configured API base URL:
 
 ```sh
 cd frontend
-VITE_API_BASE_URL=https://localhost/api vp test run tests/live.test.ts
+VITE_API_BASE_URL=https://localhost/api vp test run
 ```
 
-For normal development, run the relevant test project or frontend test file first, then run the complete suite before deployment.
+For normal development, run the relevant test suite first, then run the complete suite before deployment.
 
 ## Infrastructure
 
