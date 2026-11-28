@@ -18,6 +18,7 @@
   1. Backend
     1. Data Access Layer
     1. Business Logic Layer
+    1. Sequence Diagrams
     1. Presentation Layer
   1. Frontend
     1. Design Principles and Technology Stack
@@ -403,6 +404,11 @@ ASP.NET Core Identity's `UserManager` and `SignInManager` directly.
 | `AuctionHouse.Business` | Entities, DTOs, service and repository interfaces, services, mapping, exceptions |
 | `AuctionHouse.Data` | EF Core `ApplicationDbContext`, configurations, migrations, repositories, Identity, S3 storage, event stream |
 
+The class groups and their typical relationships are summarized below.
+
+![Backend Architecture](figures/backend_arch.png)
+*Backend class groups, responsibilities, and relationships.*
+
 Setting `UseMockServices=true` (launch profile `mock`) runs the API without PostgreSQL or object
 storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService`,
 `IUserService` and `IAiDescriptionGenerator` are replaced by in-memory mock implementations. At startup it seeds the accounts buyer@example.com and
@@ -460,6 +466,32 @@ turn bugs into 404 or 409 responses.
 Implementation status: the mock services implement the whole API. The database-backed
 `AuctionService` and `BidService` remain stubs; `UserService` implements profile, deletion, balance
 and transaction operations, using the implemented repositories.
+
+#### Sequence Diagrams
+
+The following diagrams illustrate the main transactional workflows in the business layer.
+
+##### Bidding
+
+Placing a bid reserves the bid amount and buyer commission, releases the previous leader's hold,
+records bid history, and publishes a live auction update within the same unit of work.
+
+![Bidding Sequence](figures/bidding_sequence.png)
+
+##### Auction Closing
+
+An auction can be closed early by its seller or automatically by the closing worker after its end
+time. The diagrams show the shared locking and settlement workflow used for both paths.
+
+![Auction Closing Sequence](figures/auction_closing_sequence.png)
+
+##### Account Deletion
+
+Account deletion is transactional and preserves auction and bid history while handling a user's
+owned and participated auctions. A deletion is rejected when the user has a bid on an active auction.
+
+![Account Deletion Sequence](figures/account_deletion_sequence.png)
+
 #### API specification
 
 Base path: `/api`. In development the Vite dev server proxies `/api` to `http://localhost:8080`.
