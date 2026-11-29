@@ -69,7 +69,7 @@ jobs:
           shopt -s nullglob
           for file in docs/figures/*.er; do
             name="$(basename "${file%.er}")"
-            docker run --rm -i ghcr.io/burntsushi/erd:latest -f png < "$file" > "erd-figures/${name}.png"
+            docker run --rm -i ghcr.io/burntsushi/erd:v0.2.2 -f png < "$file" > "erd-figures/${name}.png"
           done
       - uses: actions/upload-artifact@v7
         with:
@@ -91,7 +91,7 @@ jobs:
           shopt -s nullglob
           for file in docs/figures/*.drawio; do
             name="$(basename "${file%.drawio}")"
-            docker run --rm -v "${PWD}:/data" rlespinasse/drawio-desktop-headless:v1 --export --format png --scale 3 --output "drawio-figures/${name}.png" "$file"
+            docker run --rm -v "${PWD}:/data" rlespinasse/drawio-desktop-headless:minimal-v1.79.0 --export --format png --scale 3 --output "drawio-figures/${name}.png" "$file"
           done
       - uses: actions/upload-artifact@v7
         with:
