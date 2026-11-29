@@ -1,0 +1,73 @@
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontName "Figtree"
+skinparam ArrowColor #527A63
+skinparam ComponentBorderColor #527A63
+skinparam ComponentBackgroundColor #F4F7F2
+skinparam DatabaseBorderColor #527A63
+skinparam DatabaseBackgroundColor #F4F7F2
+
+actor "Visitor or\nsigned-in user" as user
+
+package "React SPA" {
+  [AppLayout] as shell
+  [React Router\ncode-split routes] as router
+  [requireAuth\nprotected routes] as guard
+
+  package "Page components" {
+    [BrowsePage] as browse
+    [Auction detail] as detail
+    [Selling and\naccount pages] as account
+  }
+
+  package "Browse features" {
+    [SearchBar] as search
+    [FilterPanel] as filters
+    [CategoryFilter] as categories
+    [AuctionGrid\nand AuctionCard] as cards
+  }
+
+  [TanStack Query\nqueries, mutations,\nand cache] as query
+  [useLiveUpdates] as updates
+  [Api contract] as api
+  [Live API client\nHTTP + EventSource] as live
+  [Demo API adapter] as demo
+  database "Browser storage" as storage
+  [URLSearchParams\nfilters and page] as url
+}
+
+cloud "ASP.NET Core API\nREST + SSE" as backend
+
+user --> shell
+shell --> router
+router --> guard : protected routes
+router --> browse
+router --> detail
+router --> account
+browse --> search
+browse --> filters
+browse --> categories
+browse --> cards
+browse <--> url : read and update filters
+browse --> query
+detail --> query
+account --> query
+browse --> updates
+detail --> updates
+updates --> api : subscribe
+updates --> query : invalidate on event
+query --> api : reads and mutations
+api --> live : VITE_API_MODE=live
+api --> demo : otherwise
+live --> backend : HTTP requests
+backend --> live : auction events
+demo --> storage : persist demo state
+
+note right of api
+  Exactly one adapter is selected
+  for the running application.
+end note
+@enduml
