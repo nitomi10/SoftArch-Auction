@@ -1,5 +1,7 @@
 # Documentation
 
+_Building an Online Auction System - Software Architectures course homework_
+
 ## Table of Contents
 
 1. [Table of Contents](#table-of-contents)
@@ -243,10 +245,10 @@ Global Header & Navigation
   - Timing (start time if the auction has not started yet; end time otherwise, or cancellation notice)
 - Brief "How it works" overview explaining browsing, bidding (including the 5% buyer fee), and settlement
 
-![Discover, desktop](screenshots/discover-desktop.png)
+![Discover, desktop](figures/screenshots/discover-desktop.png)
 _The currently running home page in its dark appearance: header and navigation, introductory message, search and filter controls, category shortcuts, result count and sort selector, and the three-column auction-card grid._
 
-![Discover, filters open](screenshots/discover-filters.png)
+![Discover, filters open](figures/screenshots/discover-filters.png)
 _The same page with advanced filters expanded, showing price range, status, tags and tag matching, and start/end time controls above the results._
 
 #### Discover Page Component Wireframe
@@ -297,14 +299,14 @@ Each `AuctionCard` also presents the cover image (or its placeholder), tags, tit
   - Before the auction starts: Edit auction and Delete auction controls
   - While the auction is active: Close auction early (settling with the current highest bidder) and Cancel auction (releasing the leader's reserved funds) controls
 
-![Auction details](screenshots/auction-page.png)
+![Auction details](figures/screenshots/auction-page.png)
 _An item page showing its photos and details alongside the current price, anonymous bid history, and the bid panel that logged out users see._
 
-![Users own auction](screenshots/my-auction-page.png)
+![Users own auction](figures/screenshots/my-auction-page.png)
 
 _An auction page showing the seller's own listing with available actions for closing the auction early, settling to the highest bidder, or cancelling the auction which releases the leader's reserved funds._
 
-![Auction user is bidding on](screenshots/bidding-on-auction.png)
+![Auction user is bidding on](figures/screenshots/bidding-on-auction.png)
 
 _An auction page showing the user's bidding status and available actions for active auctions._
 
@@ -322,7 +324,7 @@ _An auction page showing the user's bidding status and available actions for act
   - Start and end times
   - Publish / Save action
 
-![Sell an Item](screenshots/sell-an-item.jpg)
+![Sell an Item](figures/screenshots/sell-an-item.jpg)
 _The form for creating or editing an auction, including item details, photos, and pricing & schedule._
 
 #### My Auctions Page
@@ -333,7 +335,7 @@ _The form for creating or editing an auction, including item details, photos, an
   - **Auctions I've bid on**: Cards for auctions the user has bid on, each displaying a standing indicator (leading, outbid, won, ended, or cancelled with funds released)
 - Empty states guiding the user to create an auction or browse active auctions when a tab has no items
 
-![My Auctions](screenshots/my-auctions.jpg)
+![My Auctions](figures/screenshots/my-auctions.jpg)
 _The page showing the user's auctions that they bid on, including tabs for listings and bids._
 
 #### Finance / My Balance Page
@@ -342,7 +344,7 @@ _The page showing the user's auctions that they bid on, including tabs for listi
 - Balance transfer form to add funds (top up) or withdraw up to the available balance
 - Transaction list (description, date, and amount) with a manual refresh control
 
-![My Balance](screenshots/my-balance.png)
+![My Balance](figures/screenshots/my-balance.png)
 
 _The page showing the user's current balance, reserved funds for active bids, and transaction history._
 
@@ -355,7 +357,7 @@ _The page showing the user's current balance, reserved funds for active bids, an
   - Optional new password
 - Account deletion section with confirmation and a note that deletion is blocked while the user has bids on an active auction
 
-![User Profile](screenshots/my-profile.png)
+![User Profile](figures/screenshots/my-profile.png)
 
 _The page for editing the user's profile and managing account settings._
 
@@ -830,9 +832,6 @@ In Docker, every containerized service is ephemeral by default. Therefore, to ac
 To enforce least-privilege communication between services in production, the stack isolates containers across dedicated Docker bridge networks (`web`, `api`, `database`, `storage_api`, and `storage_web`). The reverse proxy sits on `web` to accept external HTTP/HTTPS traffic and connects only to `api` (for the backend) and `storage_web` (for Garage's static web endpoint), without direct access to the database or S3 API. The backend connects to `api`, `database`, and `storage_api` (Garage's S3 API), while the migrator only joins `database`, and the bucket-configuration job shares the object storage container's network namespace so it can issue local administrative commands. In contrast, the development stack places all services on the default Compose network for simplicity.
 
 ## Deployment Guide
-
-The complete deployment source of truth is [deployment-guide.md](deployment-guide.md). The
-requirements and commands below mirror that guide.
 
 From the beginning, it was a core requirement to design and implement the web application in a way that it can be seamlessly deployed on any containerization platform. For this reason, there are no other constraints on the runtime.
 
