@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Oldal-1" id="IfrLXUsRN1aO1NAmsq3g">
-    <mxGraphModel dx="1858" dy="982" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" background="light-dark(#FFFFFF,#121212)" math="0" shadow="0">
+    <mxGraphModel dx="2438" dy="1343" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" background="light-dark(#FFFFFF,#121212)" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -29,7 +29,7 @@
             <mxGeometry height="16.49" width="220.21" y="36" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="Apply endpoint-level concerns" plantUmlId="mb_8" plantUmlBaseStyle="text;html=1;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;fillColor=none;strokeColor=none;fontSize=14;fontColor=#000000;fontStyle=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" plantUmlBaseValue="Apply endpoint-level concerns" id="QAMJA3csy33prCLc95pD-6">
+        <UserObject label="Serve HTTP and SSE endpoints" plantUmlId="mb_8" plantUmlBaseStyle="text;html=1;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;fillColor=none;strokeColor=none;fontSize=14;fontColor=#000000;fontStyle=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" plantUmlBaseValue="Serve HTTP and SSE endpoints" id="QAMJA3csy33prCLc95pD-6">
           <mxCell parent="QAMJA3csy33prCLc95pD-3" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;fillColor=none;strokeColor=none;fontSize=14;fontColor=#000000;fontStyle=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" vertex="1">
             <mxGeometry height="16.49" width="220.21" y="52.49" as="geometry" />
           </mxCell>
@@ -89,7 +89,7 @@
             <mxGeometry height="22" width="22" x="26.576000000000008" y="5" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="Define available operations" plantUmlId="mb_18" plantUmlBaseStyle="text;html=1;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;fillColor=none;strokeColor=none;fontSize=14;fontColor=#000000;fontStyle=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" plantUmlBaseValue="Define available operations" id="QAMJA3csy33prCLc95pD-18">
+        <UserObject label="Includes IAuctionEventStream" plantUmlId="mb_18" plantUmlBaseStyle="text;html=1;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;fillColor=none;strokeColor=none;fontSize=14;fontColor=#000000;fontStyle=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" plantUmlBaseValue="Includes IAuctionEventStream" id="QAMJA3csy33prCLc95pD-18">
           <mxCell parent="QAMJA3csy33prCLc95pD-16" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;fillColor=none;strokeColor=none;fontSize=14;fontColor=#000000;fontStyle=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;" vertex="1">
             <mxGeometry height="16.49" width="196.4" y="36" as="geometry" />
           </mxCell>
@@ -223,6 +223,9 @@
             <mxGeometry height="314.46999999999997" width="532.83" x="30" y="213.47" as="geometry" />
           </mxCell>
         </UserObject>
+        <mxCell id="QAMJA3csy33prCLc95pD-65" parent="QAMJA3csy33prCLc95pD-41" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F1F1;strokeColor=#181818;fontSize=14;" value="&lt;b&gt;AuctionEventStream&lt;/b&gt;&lt;br&gt;Singleton in-process broadcaster" vertex="1">
+          <mxGeometry height="64" width="260" x="16" y="226" as="geometry" />
+        </mxCell>
         <UserObject label="Repository implementations" plantUmlId="cls_38" plantUmlBaseStyle="swimlane;collapsible=0;fontStyle=0;align=center;fontSize=14;fontColor=#000000;startSize=32;spacingLeft=25;fillColor=#F1F1F1;swimlaneFillColor=#F1F1F1;strokeColor=#181818;childLayout=stackLayout;horizontal=1;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;marginBottom=0;stackSpacing=0;marginTop=4;shadow=0;" plantUmlBaseValue="Repository implementations" id="QAMJA3csy33prCLc95pD-42">
           <mxCell parent="QAMJA3csy33prCLc95pD-41" style="swimlane;collapsible=0;fontStyle=0;align=center;fontSize=14;fontColor=#000000;startSize=30;spacingLeft=25;fillColor=#F1F1F1;swimlaneFillColor=#F1F1F1;strokeColor=#181818;childLayout=stackLayout;horizontal=1;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;marginBottom=0;stackSpacing=0;marginTop=4;shadow=0;" vertex="1">
             <mxGeometry height="57" width="222.57" x="302.5" y="236.53" as="geometry" />
@@ -368,6 +371,16 @@
             </mxGeometry>
           </mxCell>
         </UserObject>
+        <mxCell id="QAMJA3csy33prCLc95pD-66" edge="1" parent="QAMJA3csy33prCLc95pD-1" source="QAMJA3csy33prCLc95pD-65" style="endArrow=block;endFill=0;endSize=12;dashed=1;html=1;strokeColor=#181818;fontColor=#000000;fontSize=13;" value="implements">
+          <mxGeometry relative="1" x="0.0414" as="geometry">
+            <Array as="points">
+              <mxPoint x="306" y="520" />
+              <mxPoint x="900" y="520" />
+              <mxPoint x="900" y="510" />
+            </Array>
+            <mxPoint x="953.56" y="510" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
