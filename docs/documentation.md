@@ -298,11 +298,11 @@ Each `AuctionCard` also presents the cover image (or its placeholder), tags, tit
   - While the auction is active: Close auction early (settling with the current highest bidder) and Cancel auction (releasing the leader's reserved funds) controls
 
 ![Auction details](screenshots/auction-page.png)
-_An item page showing its photos and details alongside the current price, anonymous bid history, and the bid panel or seller actions available for that viewer and auction status._
+_An item page showing its photos and details alongside the current price, anonymous bid history, and the bid panel that logged out users see._
 
 ![Users own auction](screenshots/my-auction-page.png)
 
-_An auction page showing the seller's own listing with available actions for editing, closing early, or cancelling the auction._
+_An auction page showing the seller's own listing with available actions for closing the auction early, settling to the highest bidder, or cancelling the auction which releases the leader's reserved funds._
 
 ![Auction user is bidding on](screenshots/bidding-on-auction.png)
 
@@ -403,11 +403,11 @@ references Business. Controllers call business service interfaces, which return 
 the API layer maps these to request and response DTOs. Authentication endpoints use ASP.NET Core
 Identity directly for sign-in and sign-out.
 
-| Layer                    | Responsibility                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| API                      | HTTP controllers, DTOs and mapping, exception handling, application composition, and mock mode               |
-| Business                 | Domain entities, rules, service and repository contracts, service implementations, and domain exceptions     |
-| Data                     | PostgreSQL/Identity persistence, migrations, repository implementations, object storage, and live events     |
+| Layer    | Responsibility                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| API      | HTTP controllers, DTOs and mapping, exception handling, application composition, and mock mode           |
+| Business | Domain entities, rules, service and repository contracts, service implementations, and domain exceptions |
+| Data     | PostgreSQL/Identity persistence, migrations, repository implementations, object storage, and live events |
 
 The class groups and their typical relationships are summarized below.
 
@@ -652,22 +652,22 @@ Filters = {                                                             // Aucti
 
 **Auctions (`/api/auctions`)**
 
-| Method | Path                                  | Request / Query                      | Response / Notes                                                                         |
-| ------ | ------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
-| GET    | `/api/auctions`                       | Query: `Filters`                     | `Auction[]` (400 for unknown `status`, `sort` or `tagMode`)                              |
-| POST   | `/api/auctions`                       | `AuctionInput`                       | 201 `Auction`                                                                            |
-| GET    | `/api/auctions/{id}`                  | _(none)_                             | `Auction`                                                                                |
-| PUT    | `/api/auctions/{id}`                  | `AuctionInput`                       | `Auction` (seller only, before start)                                                    |
-| DELETE | `/api/auctions/{id}`                  | _(none)_                             | 204 (seller only, before start)                                                          |
-| POST   | `/api/auctions/{id}/cancel`           | _(none)_                             | 204 (seller only, active auctions; releases the leader's hold)                           |
-| POST   | `/api/auctions/{id}/close`            | _(none)_                             | 204 (seller only, active auctions; the leader wins)                                      |
-| POST   | `/api/auctions/{id}/bids`             | `{ amount }`                         | 201 `Bid` (409 if below the minimum bid or not covered by the balance)                   |
-| GET    | `/api/auctions/{id}/bids`             | _(none)_                             | `Bid[]`, newest first, anonymous apart from `isMine`                                     |
-| POST   | `/api/auctions/{id}/images`           | Multipart `file` (PNG, at most 5 MB) | 201 `AuctionImage` (seller only, before start)                                           |
-| DELETE | `/api/auctions/{id}/images/{imageId}` | _(none)_                             | 204 (seller only, before start)                                                          |
-| POST   | `/api/auctions/ai-suggestions`        | Multipart `files` (1–10 PNG)         | `ListingSuggestion` (501 if no generator is configured, 503 if the AI fails)             |
-| GET    | `/api/auctions/events`                | _(query ignored)_                    | SSE stream of all auction events                                                         |
-| GET    | `/api/auctions/{id}/events`           | _(none)_                             | SSE stream of one auction's events                                                       |
+| Method | Path                                  | Request / Query                      | Response / Notes                                                             |
+| ------ | ------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
+| GET    | `/api/auctions`                       | Query: `Filters`                     | `Auction[]` (400 for unknown `status`, `sort` or `tagMode`)                  |
+| POST   | `/api/auctions`                       | `AuctionInput`                       | 201 `Auction`                                                                |
+| GET    | `/api/auctions/{id}`                  | _(none)_                             | `Auction`                                                                    |
+| PUT    | `/api/auctions/{id}`                  | `AuctionInput`                       | `Auction` (seller only, before start)                                        |
+| DELETE | `/api/auctions/{id}`                  | _(none)_                             | 204 (seller only, before start)                                              |
+| POST   | `/api/auctions/{id}/cancel`           | _(none)_                             | 204 (seller only, active auctions; releases the leader's hold)               |
+| POST   | `/api/auctions/{id}/close`            | _(none)_                             | 204 (seller only, active auctions; the leader wins)                          |
+| POST   | `/api/auctions/{id}/bids`             | `{ amount }`                         | 201 `Bid` (409 if below the minimum bid or not covered by the balance)       |
+| GET    | `/api/auctions/{id}/bids`             | _(none)_                             | `Bid[]`, newest first, anonymous apart from `isMine`                         |
+| POST   | `/api/auctions/{id}/images`           | Multipart `file` (PNG, at most 5 MB) | 201 `AuctionImage` (seller only, before start)                               |
+| DELETE | `/api/auctions/{id}/images/{imageId}` | _(none)_                             | 204 (seller only, before start)                                              |
+| POST   | `/api/auctions/ai-suggestions`        | Multipart `files` (1–10 PNG)         | `ListingSuggestion` (501 if no generator is configured, 503 if the AI fails) |
+| GET    | `/api/auctions/events`                | _(query ignored)_                    | SSE stream of all auction events                                             |
+| GET    | `/api/auctions/{id}/events`           | _(none)_                             | SSE stream of one auction's events                                           |
 
 **AI (`/api/ai`, requires sign-in)**
 
@@ -712,13 +712,13 @@ The diagram summarizes how route pages use feature components and the query laye
 
 #### Module Architecture
 
-| Layer | Responsibility |
-| --- | --- |
-| API and server state | Communicates with the live API or browser-only demo mode; caches and refreshes remote data. |
-| Application shell and routes | Provides navigation, authentication guards, error states, and code-split pages. |
-| Feature modules | Implement browsing, auction management and bidding, account and balance management, and authentication. |
-| Shared UI and utilities | Provide reusable presentation, formatting, validation, pricing, filtering, and tag-normalization behavior. |
-| Tests | Cover units, rendered components, adapters, demo mode, and optional live API smoke checks. |
+| Layer                        | Responsibility                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| API and server state         | Communicates with the live API or browser-only demo mode; caches and refreshes remote data.                |
+| Application shell and routes | Provides navigation, authentication guards, error states, and code-split pages.                            |
+| Feature modules              | Implement browsing, auction management and bidding, account and balance management, and authentication.    |
+| Shared UI and utilities      | Provide reusable presentation, formatting, validation, pricing, filtering, and tag-normalization behavior. |
+| Tests                        | Cover units, rendered components, adapters, demo mode, and optional live API smoke checks.                 |
 
 #### Routing and Authentication Guard
 
