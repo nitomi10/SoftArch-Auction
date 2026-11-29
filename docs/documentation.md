@@ -49,7 +49,7 @@
 
 ## Introduction
 
-Auction House is a web application built to conduct real-time, English-style online auctions on a unified platform. Following the project specification, the software is designed to support the full auction lifecycle-publishing, listing, modifying, deleting, closing, and bidding on auctions, even under a large volume of listings and attached documents, while leaving user and content moderation outside the scope of the project.
+Auction House is a web application built to conduct real-time, English-style online auctions on a unified platform. Following the project specification, the software is designed to support the full auction lifecycle—publishing, listing, modifying, deleting, closing, and bidding on auctions—even under a large volume of listings and attached documents, while leaving user and content moderation outside the scope of the project.
 
 To use the platform, visitors can browse, search, filter, and sort auctions or inspect individual item details and anonymous bid histories, with changes delivered live via Server-Sent Events. Signed-in users manage their profile and simulated HUF balance through deposits and withdrawals, publish new auctions with schedules, pricing rules, tags, and PNG photos (optionally using AI to suggest a title, description, and tags from uploaded images), and place bids where the bid amount plus a 5% buyer fee is held until outbid, cancelled, or settled. Sellers can edit or delete upcoming auctions and close or cancel active ones, while expired auctions are settled automatically.
 
@@ -117,7 +117,7 @@ ExternalPayment
 
 ### Entity-Relation Diagram
 
-The following ER diagram visualizes the relations between the entities of the system described previously.
+The following ER diagram visualizes the relationships between the entities described above.
 
 ![Entity-Relation Diagram](figures/er_diagram.png)
 
@@ -125,7 +125,7 @@ The following ER diagram visualizes the relations between the entities of the sy
 
 The entities are plain C# classes in the business layer with no persistence attributes; EF Core
 configurations in the data layer map them to tables, and the API exposes them only as DTOs.
-`ApplicationUser` extends Identity's user with the name, the money fields and its navigation
+`ApplicationUser` extends Identity's user with the name, money fields, and navigation
 collections.
 
 An auction has no stored status. `GetStatus(now)` derives it from the two flags and the two dates,
@@ -137,93 +137,7 @@ from the loaded bids.
 
 ### Entity and Schema Mapping
 
-The table below maps each conceptual entity to its .NET EF Core entity class in `AuctionHouse.Business.Entities` and its PostgreSQL table configured in `AuctionHouse.Data.Configurations`:
-
-| Conceptual Entity | .NET EF Core Entity Class | PostgreSQL Table    |
-| ----------------- | ------------------------- | ------------------- |
-| `User`            | `ApplicationUser`         | `users`             |
-| `Auction`         | `Auction`                 | `auctions`          |
-| `Media`           | `Media`                   | `media`             |
-| `Tag`             | `Tag`                     | `tags`              |
-| `AuctionTag`      | `AuctionTag`              | `auction_tags`      |
-| `Bid`             | `Bid`                     | `bids`              |
-| `ExternalPayment` | `ExternalPayment`         | `external_payments` |
-
-Because `ApplicationDbContext` derives from `IdentityUserContext<ApplicationUser, long>`, ASP.NET Core Identity also maps three auxiliary tables in PostgreSQL without custom domain entities (`AspNetUserClaims` for `IdentityUserClaim<long>`, `AspNetUserLogins` for `IdentityUserLogin<long>`, and `AspNetUserTokens` for `IdentityUserToken<long>`). Role tables (`AspNetRoles`, `AspNetRoleClaims`, `AspNetUserRoles`) are omitted.
-
-#### `User` -> `ApplicationUser` -> `users`
-
-| Conceptual Field | .NET EF Core Property (`ApplicationUser`)    | PostgreSQL Column (`users`) | Type & Constraints                                  |
-| ---------------- | -------------------------------------------- | --------------------------- | --------------------------------------------------- |
-| `user_id`        | `Id` _(inherited from `IdentityUser<long>`)_ | `user_id`                   | `bigint`, PK, identity                              |
-| `fullname`       | `FullName`                                   | `fullname`                  | `character varying(200)`, NOT NULL                  |
-| `email`          | `Email` _(inherited)_                        | `email`                     | `character varying(320)`, NOT NULL, unique index    |
-| `password_hash`  | `PasswordHash` _(inherited)_                 | `password_hash`             | `text`, NOT NULL                                    |
-| `balance`        | `Balance`                                    | `balance`                   | `numeric(18,2)`, NOT NULL, `CHECK ("balance" >= 0)` |
-| `hold`           | `Hold`                                       | `hold`                      | `numeric(18,2)`, NOT NULL, `CHECK ("hold" >= 0)`    |
-
-In addition to the conceptual domain fields above, `ApplicationUser` inherits ASP.NET Core Identity columns that remain mapped in `users` with their default property/column names: `UserName` (`character varying(256)`), `NormalizedUserName` (`character varying(256)`, unique index `UserNameIndex`), `NormalizedEmail` (`character varying(256)`, index `EmailIndex`), `EmailConfirmed` (`boolean`, NOT NULL), `SecurityStamp` (`text`), `ConcurrencyStamp` (`text`, concurrency token), `PhoneNumber` (`text`), `PhoneNumberConfirmed` (`boolean`, NOT NULL), `TwoFactorEnabled` (`boolean`, NOT NULL), `LockoutEnd` (`timestamp with time zone`), `LockoutEnabled` (`boolean`, NOT NULL), and `AccessFailedCount` (`integer`, NOT NULL).
-
-#### `Auction` -> `Auction` -> `auctions`
-
-| Conceptual Field   | .NET EF Core Property (`Auction`) | PostgreSQL Column (`auctions`) | Type & Constraints                                                                 |
-| ------------------ | --------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------- |
-| `auction_id`       | `AuctionId`                       | `auction_id`                   | `bigint`, PK, identity                                                             |
-| `seller_user_id`   | `SellerUserId`                    | `seller_user_id`               | `bigint`, nullable, FK -> `users(user_id)` (`ON DELETE SET NULL`), indexed         |
-| `title`            | `Title`                           | `title`                        | `character varying(200)`, NOT NULL                                                 |
-| `description`      | `Description`                     | `description`                  | `text`, NOT NULL                                                                   |
-| `start_date`       | `StartDate`                       | `start_date`                   | `timestamp with time zone`, NOT NULL, indexed                                      |
-| `end_date`         | `EndDate`                         | `end_date`                     | `timestamp with time zone`, NOT NULL, indexed, `CHECK ("end_date" > "start_date")` |
-| `starting_price`   | `StartingPrice`                   | `starting_price`               | `numeric(18,2)`, NOT NULL, `CHECK ("starting_price" >= 0)`                         |
-| `min_increment`    | `MinIncrement`                    | `min_increment`                | `numeric(18,2)`, NOT NULL, `CHECK ("min_increment" > 0)`                           |
-| `cancellation`     | `Cancellation`                    | `cancellation`                 | `boolean`, NOT NULL                                                                |
-| `early_completion` | `EarlyCompletion`                 | `early_completion`             | `boolean`, NOT NULL                                                                |
-| `settled_at`       | `SettledAt`                       | `settled_at`                   | `timestamp with time zone`, nullable, concurrency token                            |
-
-_(Computed/unmapped members on `Auction`: `Leader`, `CurrentPrice`, and `GetStatus(DateTime)`.)_
-
-#### `Media` -> `Media` -> `media`
-
-| Conceptual Field | .NET EF Core Property (`Media`) | PostgreSQL Column (`media`) | Type & Constraints                                                              |
-| ---------------- | ------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
-| `media_id`       | `MediaId`                       | `media_id`                  | `bigint`, PK, identity                                                          |
-| `auction_id`     | `AuctionId`                     | `auction_id`                | `bigint`, NOT NULL, FK -> `auctions(auction_id)` (`ON DELETE CASCADE`), indexed |
-| `blob_id`        | `BlobId`                        | `blob_id`                   | `text`, NOT NULL                                                                |
-
-#### `Tag` -> `Tag` -> `tags`
-
-| Conceptual Field  | .NET EF Core Property (`Tag`) | PostgreSQL Column (`tags`) | Type & Constraints                               |
-| ----------------- | ----------------------------- | -------------------------- | ------------------------------------------------ |
-| `tag_id`          | `TagId`                       | `tag_id`                   | `bigint`, PK, identity                           |
-| `name`            | `Name`                        | `name`                     | `character varying(100)`, NOT NULL               |
-| `normalized_name` | `NormalizedName`              | `normalized_name`          | `character varying(400)`, NOT NULL, unique index |
-
-#### `AuctionTag` -> `AuctionTag` -> `auction_tags`
-
-| Conceptual Field | .NET EF Core Property (`AuctionTag`) | PostgreSQL Column (`auction_tags`) | Type & Constraints                                                          |
-| ---------------- | ------------------------------------ | ---------------------------------- | --------------------------------------------------------------------------- |
-| `auction_id`     | `AuctionId`                          | `auction_id`                       | `bigint`, composite PK, FK -> `auctions(auction_id)` (`ON DELETE CASCADE`)  |
-| `tag_id`         | `TagId`                              | `tag_id`                           | `bigint`, composite PK, FK -> `tags(tag_id)` (`ON DELETE CASCADE`), indexed |
-
-#### `Bid` -> `Bid` -> `bids`
-
-| Conceptual Field | .NET EF Core Property (`Bid`) | PostgreSQL Column (`bids`) | Type & Constraints                                                               |
-| ---------------- | ----------------------------- | -------------------------- | -------------------------------------------------------------------------------- |
-| `bid_id`         | `BidId`                       | `bid_id`                   | `bigint`, PK, identity                                                           |
-| `buyer_user_id`  | `BuyerUserId`                 | `buyer_user_id`            | `bigint`, nullable, FK -> `users(user_id)` (`ON DELETE SET NULL`), indexed       |
-| `auction_id`     | `AuctionId`                   | `auction_id`               | `bigint`, NOT NULL, FK -> `auctions(auction_id)` (`ON DELETE RESTRICT`), indexed |
-| `amount`         | `Amount`                      | `amount`                   | `numeric(18,2)`, NOT NULL, `CHECK ("amount" >= 0)`                               |
-| `placed_at`      | `PlacedAt`                    | `placed_at`                | `timestamp with time zone`, NOT NULL                                             |
-
-#### `ExternalPayment` -> `ExternalPayment` -> `external_payments`
-
-| Conceptual Field | .NET EF Core Property (`ExternalPayment`) | PostgreSQL Column (`external_payments`) | Type & Constraints                                                         |
-| ---------------- | ----------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
-| `payment_id`     | `PaymentId`                               | `payment_id`                            | `bigint`, PK, identity                                                     |
-| `user_id`        | `UserId`                                  | `user_id`                               | `bigint`, nullable, FK -> `users(user_id)` (`ON DELETE SET NULL`), indexed |
-| `type`           | `Type` (`ExternalPaymentType`)            | `type`                                  | `character varying(20)`, NOT NULL (`"DEPOSIT"` / `"WITHDRAWAL"`)           |
-| `amount`         | `Amount`                                  | `amount`                                | `numeric(18,2)`, NOT NULL, `CHECK ("amount" > 0)`                          |
-| `created_at`     | `CreatedAt`                               | `created_at`                            | `timestamp with time zone`, NOT NULL                                       |
+The relational schema persists the conceptual entities and their associations. Database constraints preserve identity, referential integrity, unique normalized tags, valid schedules, and non-negative monetary values. Identity supplies the account-related persistence needed for authentication; historical auction, bid, and payment records retain nullable user references after account deletion.
 
 ### Lifecycle and Transaction Scenarios
 
@@ -439,7 +353,7 @@ _The page showing the user's current balance, reserved funds for active bids, an
   - Name
   - Email
   - Optional new password
-- Account deletion section with confirmation and a note that deletion is blocked while leading an active auction
+- Account deletion section with confirmation and a note that deletion is blocked while the user has bids on an active auction
 
 ![User Profile](screenshots/my-profile.png)
 
@@ -468,11 +382,10 @@ _The page for editing the user's profile and managing account settings._
 
 The web application follows a three-layer architecture. This means that it is decomposed into three separate layers: presentation, business logic, and data access.
 
-The Data Access Layer (DAL) is concerned with the persistence of data in the application, while the Business Logic Layer (BLL) is responsible for defining the entities of the domain and their relations in the system. Moreover, it also implements the main functionality of the application including the relevant business rules in the domain.
+The Data Access Layer (DAL) is concerned with data persistence, while the Business Logic Layer (BLL) is responsible for defining the domain entities and their relationships. It also implements the application's main functionality and business rules.
 Finally, the Presentation Layer (PL) is responsible for exposing the business layer to users, by maintaining views, handling input, etc.
 
-In terms of the physical view of the architecture, the web application is similar to its logical view, as it also follows a three-tier architecture, where the tiers are the client, the application, and the data tier, respectively. The client tier is realized by the frontend of the application that connects to, and sends requests (think of queries and commands) the API exposed by the backend -- the single logical entity in the application tier --, which in turn
-The containerized deployment model of the application supports to run the components implementing each tier either next to each other, or in a physically decoupled manner.
+In its physical view, the application follows a three-tier architecture comprising client, application, and data tiers. The frontend realizes the client tier and sends requests to the backend API, which realizes the application tier and accesses the data tier. The containerized deployment model supports running the components together or separately.
 
 An overview of the architecture model and its concretization with specific technologies are visualized on the following diagram.
 
@@ -486,15 +399,15 @@ Since the business entities are closely related in the system, and due to the do
 ### Backend
 
 The backend follows a three-layer architecture. The API references Business and Data, and Data
-references Business. Controllers call business service interfaces, and services return DTOs,
-never EF Core entities. The exception is `AccountController`, which signs users in and out through
-ASP.NET Core Identity's `UserManager` and `SignInManager` directly.
+references Business. Controllers call business service interfaces, which return domain entities;
+the API layer maps these to request and response DTOs. Authentication endpoints use ASP.NET Core
+Identity directly for sign-in and sign-out.
 
-| Project                 | Responsibility                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `AuctionHouse.Api`      | Controllers, exception middleware, service registration, mock services                                       |
-| `AuctionHouse.Business` | Entities, DTOs, service and repository interfaces, services, mapping, exceptions                             |
-| `AuctionHouse.Data`     | EF Core `ApplicationDbContext`, configurations, migrations, repositories, Identity, S3 storage, event stream |
+| Layer                    | Responsibility                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| API                      | HTTP controllers, DTOs and mapping, exception handling, application composition, and mock mode               |
+| Business                 | Domain entities, rules, service and repository contracts, service implementations, and domain exceptions     |
+| Data                     | PostgreSQL/Identity persistence, migrations, repository implementations, object storage, and live events     |
 
 The class groups and their typical relationships are summarized below.
 
@@ -505,31 +418,15 @@ The next diagram shows the main classes of each layer and which interfaces they 
 
 ![Backend Classes](figures/backend_class.png)
 
-Setting `UseMockServices=true` runs the API without PostgreSQL or object
-storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService` and
-`IUserService` are replaced by in-memory mock implementations; `IAiDescriptionGenerator` is mocked too unless an API key is set, in which case the real generator is used. At startup it seeds the accounts buyer@example.com and
-seller@example.com (password "Mock-Password-1"). Data is lost on restart.
+Setting `UseMockServices=true` runs the API without PostgreSQL or object storage. It uses
+in-memory Identity and mock business services; AI suggestions are also mocked unless an API key
+is configured. The seeded demonstration accounts and all data are reset on restart.
 
 #### Data Access Layer
 
-Relational persistence with PostgreSQL via Entity Framework Core. `ApplicationDbContext` derives
-from `IdentityUserContext<ApplicationUser, long>`, so Identity's role tables are not mapped
-(migration `RemoveRolesRenameAuctionTitle`). Configurations in `AuctionHouse.Data.Configurations`:
-
-- `ApplicationUserConfiguration` (`users`)
-- `AuctionConfiguration` (`auctions`)
-- `BidConfiguration` (`bids`)
-- `MediaConfiguration` (`media`)
-- `TagConfiguration` (`tags`)
-- `AuctionTagConfiguration` (`auction_tags`)
-- `ExternalPaymentConfiguration` (`external_payments`; the `ExternalPaymentType` enum is stored as `DEPOSIT`/`WITHDRAWAL`)
-
-Repositories (interfaces in `AuctionHouse.Business.Repositories`, implementations in
-`AuctionHouse.Data.Repositories`): `IAuctionRepository`, `IBidRepository`, `IUserRepository`,
-`IMediaRepository`, `ITagRepository` and `IExternalPaymentRepository`, plus `IUnitOfWork`.
-
-Static media binaries are stored in S3/Garage object storage via `IMediaStorage`, accessible
-directly by browser clients rather than proxying through application controllers.
+The data layer uses Entity Framework Core with PostgreSQL and ASP.NET Core Identity. Repository
+implementations isolate persistence behind business-layer contracts; migrations evolve the schema.
+Listing-image binaries are kept in S3-compatible object storage and served directly to browsers.
 
 Authentication uses ASP.NET Core Identity with only the application cookie (`auctionhouse.auth`,
 HttpOnly, Secure, SameSite=Lax, 14-day sliding expiry) and no roles. Passwords follow Identity's
@@ -538,14 +435,8 @@ symbol. The frontend's registration and profile forms enforce the same rules.
 
 #### Business Logic Layer
 
-Core business operations (auction lifecycle, bidding increments, hold reservations, and settlement)
-are managed by services implementing:
-
-- `IAuctionService`: search, retrieval, create, update, delete, cancel, close early, images, seller and bidder auctions, finalize expired auctions
-- `IBidService`: bid placement and anonymous bid history
-- `IUserService`: profile, account deletion, balance, deposits, withdrawals, transactions
-- `IAuctionEventStream`: in-process publish/subscribe for Server-Sent Events (singleton)
-- `IAiDescriptionGenerator`: listing suggestions from images (`Microsoft.Extensions.AI`)
+Business services implement auction lifecycle, bidding and holds, account and balance operations,
+anonymous bid history, live-update publication, and optional image-based listing suggestions.
 
 Business errors are exceptions. `ExceptionHandlingMiddleware` turns them into problem details with
 the message as `detail`; any other exception is left to ASP.NET Core (500):
@@ -566,11 +457,6 @@ turn bugs into 404 or 409 responses.
 
 **Purpose:** everything a seller can do with an auction, the public listing and search, and closing
 auctions when they end.
-
-**In the code:** `AuctionService` implements `IAuctionService`. It uses the auction, user, tag and
-media repositories, `IMediaStorage` for the image files, `IAuctionEventStream` for live updates and
-`IUnitOfWork` for transactions. `AuctionClosingWorker` (a hosted background service in the data
-layer) calls it once a second to close expired auctions.
 
 ![Auction Classes](figures/auction_class.png)
 
@@ -685,8 +571,8 @@ ISO 8601 UTC instants, and money is whole HUF. Lists are bare arrays. Errors are
 
 ##### Models and DTOs
 
-The frontend TypeScript types and the backend C# records in `AuctionHouse.Business.Dtos`
-serialize to the same camelCase shapes.
+The frontend types and API-layer DTOs serialize to the same camelCase shapes. Controllers map
+between those DTOs and the domain entities returned by business services.
 
 ```ts
 User = { id: number, fullName: string, email: string }                  // UserDto
@@ -808,14 +694,15 @@ Input limits shared with the backend (for example, the 12-character password min
 
 ### Frontend
 
-The frontend is a React 19 + TypeScript single-page application (SPA) built with Vite+ (`vp`), organized around maintained ecosystem libraries rather than custom UI primitives, ad-hoc state containers, or hand-written validators.
+The frontend is a React 19 + TypeScript single-page application (SPA) built with Vite+. It uses
+maintained UI, routing, server-state, and validation libraries.
 
 #### Design Principles and Technology Stack
 
-- **Maintained UI & component system (Mantine 9)**: Built on `@mantine/core`, `@mantine/dates`, `@mantine/dropzone`, `@mantine/form`, `@mantine/hooks`, `@mantine/modals`, and `@mantine/notifications`, paired with `@tabler/icons-react` and `@fontsource-variable/figtree`. Custom global CSS, `window.confirm`, and native file inputs are replaced by `MantineProvider`, `ModalsProvider`, `Notifications`, and Mantine `Dropzone`. The shared Mantine `theme` defines the `forest` color palette, `auto` light/dark color scheme support (`ColorSchemeToggle`), integer `NumberInput` defaults with space thousand-separators, and consistent card/table styling; the `Money` component enforces `tabular-nums` alignment for HUF amounts.
-- **Server-state ownership (TanStack Query v5)**: All remote reads and writes go through `@tanstack/react-query` (`queryClient`, query definitions, and mutation hooks) with hierarchical query keys and targeted cache invalidation/resets instead of duplicated client state.
-- **Schema-driven form validation (`@mantine/form` + Zod v4)**: Every form validates synchronously via `schemaResolver` and `zod` schemas, enforcing backend-aligned limits, password complexity rules (`loginSchema`, `registerSchema`, `profileSchema`), auction schedule rules (`auctionSchema`), and withdrawal caps against the user's current available balance (`TransferForm`).
-- **Financial clarity & safety**: The flat 5% buyer commission (`COMMISSION_RATE = 0.05`, rounded up to whole HUF via `Math.ceil` in `buyerFee` / `reservedAmount`) is shown in `CostBreakdown` and confirmed in a modal before a bid is submitted. User-supplied photo filenames are never rendered in the UI (`PhotoPicker`), and post-authentication redirects are sanitized by `safeRedirect` to prevent open redirects.
+- **UI and accessibility**: Mantine provides responsive, consistent controls, dialogs, notifications, date handling, and image selection, with light and dark color-scheme support.
+- **Server state**: TanStack Query owns remote reads and writes, caches results, and refreshes affected data after mutations or live events.
+- **Validation**: Form schemas mirror backend limits, password requirements, auction schedule rules, and balance constraints.
+- **Financial clarity and safety**: The bid confirmation shows the 5% buyer fee. Informally, the amount reserved is the bid plus the fee rounded up to the next whole HUF; a 1,000 HUF bid therefore reserves 1,050 HUF. Filenames are not displayed, and post-sign-in redirects are restricted to safe in-app destinations.
 
 #### Frontend Component and Data Flow Diagram
 
@@ -825,17 +712,13 @@ The diagram summarizes how route pages use feature components and the query laye
 
 #### Module Architecture
 
-| Module / Layer                 | Components & Responsibilities                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API & Server-State Layer       | `Api` contract, HTTP/SSE live client (`createLiveApi`), `localStorage` demo adapter (`createDemoApi`), `ApiError`, TanStack Query definitions (`queryKeys`, `sessionQuery`, `useBalance`, `useAiStatus`, `auctionListQuery`, `auctionQuery`, `bidsQuery`, `similarQuery`, `myAuctionsQuery`, `transactionsQuery`), and mutation hooks (`useLogin`, `useRegister`, `useLogout`, `useDeleteAccount`, `useUpdateProfile`, `useTransfer`, `usePlaceBid`, `useAuctionAction`, `useRemoveImage`, `useSuggestDetails`, `useSaveAuction`) |
-| Application Shell              | `AppLayout` (header, mobile drawer, banners, footer) and `AccountMenu` (balance shortcut and user dropdown)                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Pages                          | Route-level components: `BrowsePage`, `AuctionDetailPage`, `AuctionEditorPage`, `MyAuctionsPage`, `BalancePage`, `ProfilePage`, `LoginPage`, `RegisterPage`, `NotFoundPage`, `RouteErrorPage`                                                                                                                                                                                                                                                                                                                                     |
-| Domain Feature Modules         | Grouped sections for browsing (`BrowseIntro`, `CategoryFilter`, `FilterPanel`, `HowItWorks`, `SearchBar`), auction details (`BidForm`, `BidHistory`, `BidPanel`, `CostBreakdown`, `ImageGallery`, `OwnerActions`, `SimilarAuctions`), auction editing (`AuctionForm`, `PhotoPicker`, `FilePreview`), account management (`DeleteAccount`, `ProfileForm`, `TransactionsTable`, `TransferForm`), and authentication (`AuthLayout`, `useRedirectTarget`)                                                                             |
-| Shared UI Components           | Reusable primitives: `AuctionCard`, `AuctionGrid`, `AuctionGridSkeleton`, `AuctionTiming`, `ColorSchemeToggle`, `EmptyState`, `LiveUpdatesAlert`, `Money`, `PageHeader`, `PageLoader`, `QueryError`, `StatusBadge`                                                                                                                                                                                                                                                                                                                |
-| Custom Hooks                   | `useAuctionFilters` (URL-synced browse filters/pagination) and `useLiveUpdates` (SSE / demo subscription invalidation)                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Domain Utilities & Constants   | Pure helpers and shared limits: filter serialization (`filtersFromParams`, `CATEGORIES`, `SORT_OPTIONS`, `STATUS_OPTIONS`, `PAGE_SIZE`), formatting (`formatMoney`, `formatDate`, `safeRedirect`), limits (`AUCTION_NAME_MAX`, `PASSWORD_MIN`, `IMAGE_MAX_BYTES`), pricing (`COMMISSION_RATE`, `buyerFee`, `reservedAmount`, `minimumBid`), and tag normalization (`normalizeTag`, `isValidTag`, `toCategorySpelling`, `uniqueTags`)                                                                                              |
-| Application Bootstrap & Config | Auth loader guard (`requireAuth`, `loginPath`), code-split router configuration (`routes`, `router`), `queryClient` defaults, Mantine `theme`, and application entry point                                                                                                                                                                                                                                                                                                                                                        |
-| Automated Tests                | Unit, component, adapter, and opt-in live API smoke test suites running under Vitest + React Testing Library + `jsdom`                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Layer | Responsibility |
+| --- | --- |
+| API and server state | Communicates with the live API or browser-only demo mode; caches and refreshes remote data. |
+| Application shell and routes | Provides navigation, authentication guards, error states, and code-split pages. |
+| Feature modules | Implement browsing, auction management and bidding, account and balance management, and authentication. |
+| Shared UI and utilities | Provide reusable presentation, formatting, validation, pricing, filtering, and tag-normalization behavior. |
+| Tests | Cover units, rendered components, adapters, demo mode, and optional live API smoke checks. |
 
 #### Routing and Authentication Guard
 
@@ -880,23 +763,18 @@ Tests are intended to fail close to the component that introduced a defect. High
 
 ### Backend Tests
 
-The backend test projects use xUnit and .NET 10:
-
-- `AuctionHouse.Unit.Tests` tests business services such as auctions, bids, and users. NSubstitute provides repository and unit-of-work substitutes, allowing each test to assert that the service enforces rules and makes the correct persistence calls.
-- `AuctionHouse.Api.Tests` contains HTTP-level tests for authentication, current-user operations, auction reads and management, media uploads, bids, and server-sent events. `ApiTestBase` creates a `WebApplicationFactory` client and provides buyer and seller login helpers.
-- `AuctionHouse.Tests` covers shared backend utilities and services, including listing-suggestion behavior and AI image shrinking.
-
-API tests use the application's mock mode and seeded users, so they do not require PostgreSQL or Garage to run. External AI behavior is isolated by mocks or deterministic test data.
+Backend unit tests verify domain rules with substituted dependencies. HTTP integration tests cover
+authentication, user operations, auctions, media uploads, bids, and server-sent events. Shared
+service tests cover cross-cutting behavior such as listing suggestions. The API suite uses mock
+mode, so it does not require PostgreSQL or object storage; external AI is replaced with mocks or
+deterministic data.
 
 ### Frontend Tests
 
-The frontend suite runs in a jsdom environment and uses Vitest-compatible Vite+ test execution:
-
-- Pure utility tests verify pricing and commission rounding, tag normalization, URL filter serialization, date conversion, redirect safety, and Zod form schemas.
-- API adapter tests verify live API query serialization, multipart uploads, RFC 9457 problem-detail parsing, and event-stream lifecycle behavior with mocked browser APIs.
-- Demo-mode tests exercise authentication, deposits and withdrawals, bidding, holds, early close and cancellation, and account-deletion constraints against browser storage.
-- Component tests use React Testing Library to render auction cards and timing, empty states, query errors, and status badges.
-- The live smoke test is opt-in. When a live backend is available, it exercises every REST endpoint and both auction event streams.
+Frontend tests run in a browser-like environment. They cover pricing and validation utilities,
+the API and demo adapters, user-visible components, and the full bidding, balance, lifecycle, and
+account-deletion flows. An opt-in live smoke suite exercises all REST endpoints and both event
+streams against a running backend.
 
 ### Running the Test Suites
 
@@ -935,7 +813,7 @@ At the **frontend level**, cross-site scripting (XSS) is mitigated by React's au
 ![Production Infrastructure](figures/infra.png)
 _An overview of the containerized production infrastructure._
 
-The application embraces modern DevOps principles and containerization. For this reason, the backend is designed to support being run in containerized environments; thus, it is designed to be a relatively self-contained, and it allows overriding all configuration options through environment variables. Moreover, Docker Compose is used to automate and standardize the deployment of the complete application with all its dependencies set up with reasonable and secure defaults. Finally, scripts aiding deployment are shipped along with the application and the containerized infrastructure descriptions.
+The application embraces modern DevOps principles and containerization. For this reason, the backend is designed to support being run in containerized environments; thus, it is designed to be relatively self-contained, and it allows overriding all configuration options through environment variables. Moreover, Docker Compose is used to automate and standardize the deployment of the complete application with all its dependencies set up with reasonable and secure defaults. Finally, scripts aiding deployment are shipped along with the application and the containerized infrastructure descriptions.
 
 Generally, all deployment and infrastructure automation are split into development (`dev`) and production (`prod`) versions. There are separate container images for the custom application services (the backend and the production migrator) that are optimized for their purpose, while the backing services (PostgreSQL and Garage) use the same pinned upstream images in both environments. Moreover, for either version, the Docker Compose stack defines almost the same services, which correspond to an instance of a relational database management system (PostgreSQL), an object storage service (Garage), and the application server backend itself. Finally, in the production deployment, an all-in-one reverse proxy and web server (NGINX) is present for serving the static files of the frontend, terminating TLS, as well as hiding the internal services (of which there may be many replicas to choose from) and load balancing between them. Note that there are also services that act like jobs that run to completion and are responsible for setting up and configuring other services.
 
@@ -953,9 +831,12 @@ To enforce least-privilege communication between services in production, the sta
 
 ## Deployment Guide
 
+The complete deployment source of truth is [deployment-guide.md](deployment-guide.md). The
+requirements and commands below mirror that guide.
+
 From the beginning, it was a core requirement to design and implement the web application in a way that it can be seamlessly deployed on any containerization platform. For this reason, there are no other constraints on the runtime.
 
-Additionally, when building straight from source before deploying the application, the frontend needs to be bundled via Vite, for which **Node.js** v26.13.1, `pnpm` 12.18.0 (or a compatible Node.js package manager), **Vite+** v1.5.0 are required.
+Additionally, when building straight from source before deploying the application, the frontend needs to be bundled via Vite, for which **Node.js** v26.13.1, `pnpm` 12.18.0 (or a compatible Node.js package manager), and **Vite+** v1.5.0 are required.
 
 System requirements:
 
@@ -997,7 +878,7 @@ Doing it by hand instead is equivalent: copy `.env.example` to `.env` and fill i
 > [!IMPORTANT]
 > The `.env` file holds production secrets. It is git-ignored; keep it out of version control and restrict its file permissions.
 
-As a next step, build the source files of the frontend with Vite+. This step requires the variables `VITE_API_MODE` and `VITE_API_BASE_URL` to be set to appropriate values in the environment when invoking the build command. For example, when building the frontend for a production deployment with HTTPS on, and `auctionhouse.local` being the domain name used to serve the application, the following command builds with the corresponding settings: `VITE_API_MODE=live VITE_API_BASE_URL=https://auctionhouse.local/api vpr build`
+As a next step, build the source files of the frontend with Vite+. This step requires the variables `VITE_API_MODE` and `VITE_API_BASE_URL` to be set to appropriate values in the environment when invoking the build command. For example, when building the frontend for a production deployment with HTTPS on, and `auctionhouse.local` being the domain name used to serve the application, the following command builds with the corresponding settings: `VITE_API_MODE=live VITE_API_BASE_URL=https://auctionhouse.local/api vp build`
 
 Finally, the Docker Compose-based stack can be deployed via `docker compose -f compose.prod.yaml up -d`. Additionally, if the Docker images for the backend service and the auxiliary setup jobs have not yet been built or acquired from elsewhere, the `--build` flag can be passed as well to enable Docker Compose to build the images from source, resulting in the command: `docker compose -f compose.prod.yaml up -d --build`.
 
@@ -1015,13 +896,16 @@ The project is built and maintained with the following tools.
 
 ## Summary
 
-In our work, we designed an online auction house web application with real-time content update functionalities. The application makes it possible for users to create browse, modify, and delete auctions, and to bid on them.
+In our work, we designed an online auction house web application with real-time content update functionalities. The application makes it possible for users to create, browse, modify, and delete auctions, and to bid on them.
 
 Architecturally, the application is built up as a three-tier application with the backend internally also structured into three layers (forming a three-layer architecture in terms of the logical view).
-The three tiers are the client, the application, and the data tier, and they are realized by the React frontend, the ASP.NET backend and the PostgerSQL database together with the Garage object storage, respectively.
+The three tiers are the client, the application, and the data tier, and they are realized by the React frontend, the ASP.NET backend and the PostgreSQL database together with the Garage object storage, respectively.
 
-Throughout the work, we incrementally adjusted the architecture's documentation side by side with any changes to the code in order to keep it up-to-date at all times. While, the implementation work was accelerated by powerful agentic coding tools, we rigorously reviewed all changes that the tools generated, and take all responsibility for that. We have put a special emphasis on testing and verifying the implementation's behavior against the expected functionality prescribed by the specification, as we believe that such activities that help reasoning about code correctness easier without hindering scalability are quickly gaining more importance due to the rise of agentic coding. To this end, we have created many dynamic tests for both the front- and the backend, and additionally, used basic static verification tools to complement them.
-As a result, we have created a reliably working solution that, to the extent of the specification (i.e., excluding functionalities that were intentionally left out due to the scope this project), the artifacts of the project (frontend bundles, backend binaries or container images, deployment files) are considered production ready.
+We updated the architecture documentation alongside implementation changes. Agentic coding tools
+accelerated parts of the work; the team reviewed every generated change and takes full
+responsibility for the result. Dynamic frontend and backend tests, complemented by static checks,
+verify the implemented behavior against the specification. Within the agreed project scope, the
+application artifacts and deployment configuration are considered production-ready.
 
 ## Future Work
 
