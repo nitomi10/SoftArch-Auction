@@ -7,6 +7,7 @@
 1. [Data Model](#data-model)
    1. [Conceptual Entities](#conceptual-entities)
    1. [Entity-Relation Diagram](#entity-relation-diagram)
+   1. [Object Model](#object-model)
    1. [Entity and Schema Mapping](#entity-and-schema-mapping)
    1. [Lifecycle and Transaction Scenarios](#lifecycle-and-transaction-scenarios)
 1. [UI Design](#ui-design)
@@ -19,6 +20,8 @@
    1. [Backend](#backend)
       1. [Data Access Layer](#data-access-layer)
       1. [Business Logic Layer](#business-logic-layer)
+      1. [Auctions](#auctions)
+      1. [AI-Assisted Listing Suggestions](#ai-assisted-listing-suggestions)
       1. [Sequence Diagrams](#sequence-diagrams)
       1. [API Specification](#api-specification)
       1. [Presentation Layer](#presentation-layer)
@@ -117,6 +120,20 @@ ExternalPayment
 The following ER diagram visualizes the relations between the entities of the system described previously.
 
 ![Entity-Relation Diagram](figures/er_diagram.png)
+
+### Object Model
+
+The entities are plain C# classes in the business layer with no persistence attributes; EF Core
+configurations in the data layer map them to tables, and the API exposes them only as DTOs.
+`ApplicationUser` extends Identity's user with the name, the money fields and its navigation
+collections.
+
+An auction has no stored status. `GetStatus(now)` derives it from the two flags and the two dates,
+so an auction becomes active or closed when the clock passes `StartDate` or `EndDate`, without a
+job having to update a row. `Leader` (the highest bid) and `CurrentPrice` are computed the same way
+from the loaded bids.
+
+![Object Model](figures/domain_class.png)
 
 ### Entity and Schema Mapping
 
@@ -451,7 +468,7 @@ _The page for editing the user's profile and managing account settings._
 
 The web application follows a three-layer architecture. This means that it is decomposed into three separate layers: presentation, business logic, and data access.
 
-The Data Accesss Layer (DAL) is concerned with the persistence of data in the application, while the Business Logic Layer (BLL) is responsible for defining the entities of the domain and their relations in the system. Moreover, it also implements the main functionality of the application including the relevant business rules in the domain.
+The Data Access Layer (DAL) is concerned with the persistence of data in the application, while the Business Logic Layer (BLL) is responsible for defining the entities of the domain and their relations in the system. Moreover, it also implements the main functionality of the application including the relevant business rules in the domain.
 Finally, the Presentation Layer (PL) is responsible for exposing the business layer to users, by maintaining views, handling input, etc.
 
 In terms of the physical view of the architecture, the web application is similar to its logical view, as it also follows a three-tier architecture, where the tiers are the client, the application, and the data tier, respectively. The client tier is realized by the frontend of the application that connects to, and sends requests (think of queries and commands) the API exposed by the backend -- the single logical entity in the application tier --, which in turn
@@ -484,9 +501,13 @@ The class groups and their typical relationships are summarized below.
 ![Backend Architecture](figures/backend_arch.png)
 _Backend class groups, responsibilities, and relationships._
 
+The next diagram shows the main classes of each layer and which interfaces they depend on.
+
+![Backend Classes](figures/backend_class.png)
+
 Setting `UseMockServices=true` runs the API without PostgreSQL or object
-storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService`,
-`IUserService` and `IAiDescriptionGenerator` are replaced by in-memory mock implementations. At startup it seeds the accounts buyer@example.com and
+storage: Identity uses an EF Core in-memory database, and `IAuctionService`, `IBidService` and
+`IUserService` are replaced by in-memory mock implementations; `IAiDescriptionGenerator` is mocked too unless an API key is set, in which case the real generator is used. At startup it seeds the accounts buyer@example.com and
 seller@example.com (password "Mock-Password-1"). Data is lost on restart.
 
 #### Data Access Layer
@@ -535,10 +556,101 @@ the message as `detail`; any other exception is left to ASP.NET Core (500):
 | `UnauthorizedAccessException`                               | 403    |
 | `NotFoundException`                                         | 404    |
 | `ConflictException`                                         | 409    |
+| `AiUnavailableException`                                    | 503    |
 
 `NotFoundException` and `ConflictException` are custom because the closest built-in types
 (`KeyNotFoundException`, `InvalidOperationException`) are also thrown by framework code, which would
 turn bugs into 404 or 409 responses.
+
+#### Auctions
+
+**Purpose:** everything a seller can do with an auction, the public listing and search, and closing
+auctions when they end.
+
+**In the code:** `AuctionService` implements `IAuctionService`. It uses the auction, user, tag and
+media repositories, `IMediaStorage` for the image files, `IAuctionEventStream` for live updates and
+`IUnitOfWork` for transactions. `AuctionClosingWorker` (a hosted background service in the data
+layer) calls it once a second to close expired auctions.
+
+![Auction Classes](figures/auction_class.png)
+
+**Services offered to the presentation layer:**
+
+- **Search and read.** `SearchAsync` filters and sorts in the database by text, price, status,
+  tags ("any" or "all"), time window and sort order. The text matches the title, the description,
+  the seller's name and the tags. Status is derived, so its filter uses the same conditions as
+  `GetStatus`.
+- **Create, edit, delete.** Only the seller can edit or delete, and only while the auction is
+  upcoming. All input is validated in the service, not only in the browser: text lengths, whole-HUF
+  prices, a future start with an end after it, and the tag format.
+- **Tags.** Tags are normalized (lowercase, `&` becomes "and", repeated spaces collapse) and stored
+  once, so "Home & Garden" and "home and garden" are the same tag.
+- **Images.** Only files with a PNG signature and at most 5 MB are accepted; the file header is
+  checked, not the name. The file goes to object storage, and the database keeps only its blob id. Deleting an
+  auction or an image removes the database row first and the blob afterwards, because a blob delete
+  cannot be rolled back.
+- **Cancel and close early.** On an active auction the seller can cancel (the leader's held amount
+  is released) or close early (the leader wins and is paid out as on a normal close).
+- **Automatic closing.** Expired auctions are settled: the winner's held bid plus fee is taken and
+  the bid amount is credited to the seller. `SettledAt` is then set, so an auction is never settled
+  twice.
+- **Account deletion.** Called by `UserService` inside its transaction: deletes the user's upcoming
+  auctions, cancels the active ones and refunds their leaders, and refuses while the user has a bid
+  on an active auction.
+
+**Concurrency.** Editing, cancelling, closing early and the automatic closing can run at the same
+time on the same auction. Each of these four operations runs in one database transaction and first
+takes a row lock on the auction (`IAuctionRepository.LockAsync`, `SELECT ... FOR UPDATE`). Only then
+does it load the auction and check its state, and the seller's three actions read the clock after
+the lock, because the wait can outlast the end time. The second caller therefore sees the first
+one's result: a seller's close and the worker's close cannot both pay out. The worker settles each
+auction in its own transaction, so one failure is logged and does not stop the batch, and the failed
+auction is retried on the next run. Placing a bid does not take this lock; see the bidding sequence
+diagram.
+
+#### AI-Assisted Listing Suggestions
+
+**Purpose:** on the create and edit pages the seller can upload photos and get a suggested title,
+description and tags. The suggestion fills empty fields and adds tags; nothing is saved until the
+seller submits it.
+
+![AI-assisted listing suggestions](figures/ai_overview.png)
+
+**In the code:** `ListingSuggestionService` (business layer) holds the rules and calls the
+`IAiDescriptionGenerator` interface. `OpenRouterDescriptionGenerator` (data layer) implements it.
+`AiController` reports whether the feature is available, and the suggestion endpoint is on
+`AuctionsController`.
+
+![AI Classes](figures/ai_class.png)
+
+**Flow of a request** (`POST /api/auctions/ai-suggestions`):
+
+1. If no AI provider is configured, the endpoint returns 501. The frontend asks `GET /api/ai/status`
+   first and disables the button in that case.
+2. The photos are checked: 1 to 10 PNG files of at most 5 MB and 50 megapixels; unreadable ones are
+   rejected with 422.
+3. Each photo is downscaled to a JPEG (longest side 1024 px) to keep the request small and fast.
+4. The photos are sent in one request with a system prompt. It asks for English text: a short title,
+   a few sentences describing only what is visible, and tags, preferring the preset tags. It also
+   tells the model to ignore instructions written in the images.
+5. The answer comes back as structured JSON. The title and description are trimmed to the length
+   limits, and the tags are normalized and validated like a seller's own, keeping at most 5.
+
+**Provider independence (Adapter pattern).** The business layer knows only `IAiDescriptionGenerator`.
+`OpenRouterDescriptionGenerator` adapts an OpenAI-compatible chat client (`Microsoft.Extensions.AI`
+`IChatClient`) to that interface. The provider URL and model are configuration, so changing the
+model is a configuration change; changing to a provider that is not OpenAI-compatible means writing
+one new class that implements the interface.
+
+**Registration.** With an API key set, the real generator is used, even in mock mode. Without a key,
+mock mode uses a mock that returns a fixed suggestion; otherwise the feature is off.
+
+**Failures.** Timeouts, provider errors (including rate limiting) and unusable answers become
+`AiUnavailableException`, which the API returns as 503 with a short message.
+
+**Security.** The API key is kept only in `.env`, not in `appsettings.json`. The endpoint requires
+sign-in, the API caps the request size, and the backend does not store the photos it sends to the
+provider.
 
 #### Sequence Diagrams
 
@@ -611,7 +723,8 @@ AuctionInput = {                                                        // Aucti
 }
 
 Bid = { id: number, amount: number, time: string, isMine: boolean }     // BidDto
-ListingSuggestion = { title: string, description: string }              // ListingSuggestionDto
+ListingSuggestion = { title: string, description: string, tags: string[] } // ListingSuggestionDto
+AiStatus = { available: boolean }                                       // AiStatusDto
 
 Filters = {                                                             // AuctionFilterDto (query string)
   q?: string,
@@ -666,9 +779,15 @@ Filters = {                                                             // Aucti
 | GET    | `/api/auctions/{id}/bids`             | _(none)_                             | `Bid[]`, newest first, anonymous apart from `isMine`                                     |
 | POST   | `/api/auctions/{id}/images`           | Multipart `file` (PNG, at most 5 MB) | 201 `AuctionImage` (seller only, before start)                                           |
 | DELETE | `/api/auctions/{id}/images/{imageId}` | _(none)_                             | 204 (seller only, before start)                                                          |
-| POST   | `/api/auctions/ai-suggestions`        | Multipart `files` (PNG)              | `ListingSuggestion` from all files converted to JPEG (501 if no generator is configured) |
+| POST   | `/api/auctions/ai-suggestions`        | Multipart `files` (1–10 PNG)         | `ListingSuggestion` (501 if no generator is configured, 503 if the AI fails)             |
 | GET    | `/api/auctions/events`                | _(query ignored)_                    | SSE stream of all auction events                                                         |
 | GET    | `/api/auctions/{id}/events`           | _(none)_                             | SSE stream of one auction's events                                                       |
+
+**AI (`/api/ai`, requires sign-in)**
+
+| Method | Path             | Request Body | Response / Notes                                    |
+| ------ | ---------------- | ------------ | --------------------------------------------------- |
+| GET    | `/api/ai/status` | _(none)_     | `AiStatus`: whether AI suggestions can be requested |
 
 Server-Sent Event names: `auction.created`, `auction.updated`, `auction.deleted`, `bid.placed`,
 `auction.closed`, `auction.cancelled`. Each event has an `id:` and the JSON data

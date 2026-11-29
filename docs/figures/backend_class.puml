@@ -1,0 +1,109 @@
+@startuml
+' Shared look for the class diagrams (kept inline: CI renders with -pipe, so !include paths would break)
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontSize 13
+skinparam classAttributeIconSize 0
+skinparam roundCorner 8
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam ArrowColor #4A5568
+skinparam ArrowFontColor #4A5568
+skinparam ArrowFontSize 11
+skinparam ClassBorderColor #4A5568
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #E3ECF7
+skinparam ClassStereotypeFontColor #5A6B80
+skinparam PackageBorderColor #8A97A8
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 14
+skinparam PackageStyle rectangle
+skinparam linetype ortho
+hide empty members
+set separator none
+
+package "AuctionHouse.Api  (presentation layer)" {
+  class AuctionsController
+  class MeController
+  class AiController
+  class AccountController
+  class ExceptionHandlingMiddleware
+}
+
+package "AuctionHouse.Business  (business logic layer)" {
+  interface IAuctionService #EEF6EC {
+    +SearchAsync(query)
+    +CreateAsync(sellerId, draft, tags)
+    +UpdateAsync(sellerId, auctionId, draft, tags)
+    +TerminateAsync(sellerId, auctionId)
+    +CloseEarlyAsync(sellerId, auctionId)
+    +FinalizeExpiredAuctionsAsync()
+  }
+  interface IBidService #EEF6EC {
+    +PlaceAsync(buyerId, auctionId, amount)
+    +GetAuctionHistoryAsync(auctionId)
+  }
+  interface IUserService #EEF6EC {
+    +DeleteUserAsync(userId)
+    +DepositAsync(userId, amount)
+    +WithdrawAsync(userId, amount)
+  }
+  class AuctionService
+  class BidService
+  class UserService
+  class ListingSuggestionService
+
+  interface "Repository interfaces\n(IAuctionRepository, IBidRepository,\nIUserRepository, ITagRepository,\nIMediaRepository, IExternalPaymentRepository)" as IRepositories #EEF6EC
+  interface IUnitOfWork #EEF6EC {
+    +SaveChangesAsync()
+    +ExecuteInTransactionAsync(operation)
+  }
+  interface IMediaStorage #EEF6EC
+  interface IAuctionEventStream #EEF6EC
+  interface IAiDescriptionGenerator #EEF6EC
+}
+
+package "AuctionHouse.Data  (data access layer)" {
+  class "Repositories\n(AuctionRepository, BidRepository, ...)" as Repositories
+  class UnitOfWork
+  class ApplicationDbContext
+  class MediaStorage
+  class AuctionEventStream
+  class AuctionClosingWorker
+  class OpenRouterDescriptionGenerator
+}
+
+AuctionsController --> IAuctionService
+AuctionsController --> IBidService
+AuctionsController --> ListingSuggestionService
+AuctionsController --> IAuctionEventStream
+MeController --> IUserService
+MeController --> IAuctionService
+AiController --> ListingSuggestionService
+
+IAuctionService <|.. AuctionService
+IBidService <|.. BidService
+IUserService <|.. UserService
+UserService --> IAuctionService
+
+AuctionService --> IRepositories
+BidService --> IRepositories
+UserService --> IRepositories
+AuctionService --> IUnitOfWork
+BidService --> IUnitOfWork
+UserService --> IUnitOfWork
+AuctionService --> IMediaStorage
+AuctionService --> IAuctionEventStream
+BidService --> IAuctionEventStream
+ListingSuggestionService --> IAiDescriptionGenerator
+
+IRepositories <|.. Repositories
+IUnitOfWork <|.. UnitOfWork
+IMediaStorage <|.. MediaStorage
+IAuctionEventStream <|.. AuctionEventStream
+IAiDescriptionGenerator <|.. OpenRouterDescriptionGenerator
+Repositories --> ApplicationDbContext
+UnitOfWork --> ApplicationDbContext
+AuctionClosingWorker --> IAuctionService
+
+@enduml

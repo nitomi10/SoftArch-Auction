@@ -1,0 +1,108 @@
+@startuml
+' Shared look for the class diagrams (kept inline: CI renders with -pipe, so !include paths would break)
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontSize 13
+skinparam classAttributeIconSize 0
+skinparam roundCorner 8
+skinparam nodesep 35
+skinparam ranksep 50
+skinparam ArrowColor #4A5568
+skinparam ArrowFontColor #4A5568
+skinparam ArrowFontSize 11
+skinparam ClassBorderColor #4A5568
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #E3ECF7
+skinparam ClassStereotypeFontColor #5A6B80
+skinparam PackageBorderColor #8A97A8
+skinparam PackageBackgroundColor #FBFCFE
+skinparam PackageFontSize 14
+skinparam PackageStyle rectangle
+skinparam linetype ortho
+hide empty members
+set separator none
+
+package "AuctionHouse.Api" {
+  class AuctionsController {
+    +Suggest(files) : ListingSuggestionDto
+  }
+  class AiController {
+    +Status() : AiStatusDto
+  }
+  class ListingSuggestionDto <<record>> {
+    +Title : string
+    +Description : string
+    +Tags : string[]
+  }
+}
+
+package "AuctionHouse.Business" {
+  class ListingSuggestionService {
+    +MaxImages = 10
+    +IsAvailable : bool
+    +SuggestAsync(images) : ListingSuggestion
+    --
+    -CheckImagesAsync(images)
+    -Clean(suggestion) : ListingSuggestion
+  }
+  interface IAiDescriptionGenerator #EEF6EC {
+    +SuggestAsync(images, presetTags) : ListingSuggestion
+  }
+  class ListingSuggestion <<record>> {
+    +Title : string
+    +Description : string
+    +Tags : string[]
+  }
+  class PresetTags <<static>> {
+    +All : string[]
+  }
+  class ListingRules <<static>>
+  class ImageRules <<static>> {
+    +CheckPngAsync(image)
+  }
+  class AiUnavailableException
+  class MockAiDescriptionGenerator
+}
+
+package "AuctionHouse.Data" {
+  class OpenRouterDescriptionGenerator <<Adapter>> {
+    -chat : IChatClient
+    -timeout : TimeSpan
+    +SuggestAsync(images, presetTags) : ListingSuggestion
+    -Instructions(presetTags) : string
+  }
+  class AiImageShrinker <<static>> {
+    +MaxSide = 1024
+    +JpegQuality = 80
+    +ShrinkToJpeg(png) : byte[]
+  }
+  class AiOptions {
+    +BaseUrl : string
+    +Model : string
+    +TimeoutSeconds : int
+    +ApiKey : string?
+  }
+}
+
+interface "IChatClient\n(Microsoft.Extensions.AI)" as IChatClient #F2F2F2
+
+AuctionsController -down-> ListingSuggestionService
+AiController -down-> ListingSuggestionService
+AuctionsController .right.> ListingSuggestionDto
+
+ListingSuggestionService -down-> "0..1" IAiDescriptionGenerator
+ListingSuggestionService ..> ListingSuggestion
+ListingSuggestionService ..> PresetTags
+ListingSuggestionService ..> ListingRules
+ListingSuggestionService ..> ImageRules
+ListingSuggestionService .down.> AiUnavailableException : throws
+
+IAiDescriptionGenerator <|.. MockAiDescriptionGenerator
+IAiDescriptionGenerator <|.. OpenRouterDescriptionGenerator
+OpenRouterDescriptionGenerator .up.> AiUnavailableException : throws
+OpenRouterDescriptionGenerator --> IChatClient
+OpenRouterDescriptionGenerator ..> AiImageShrinker
+OpenRouterDescriptionGenerator ..> AiOptions
+MockAiDescriptionGenerator -[hidden]down- OpenRouterDescriptionGenerator
+
+@enduml

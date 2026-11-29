@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="510" viewBox="0 0 1600 510" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F1EDFF"/>
+      <stop offset="1" stop-color="#E4F1FF"/>
+    </linearGradient>
+    <linearGradient id="cloud" gradientUnits="userSpaceOnUse" x1="915" y1="230" x2="1054" y2="330">
+      <stop offset="0" stop-color="#8B6CFF"/>
+      <stop offset="1" stop-color="#4F8DF5"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="510" fill="#FFFFFF"/>
+  <rect x="16" y="16" width="1568" height="478" rx="28" fill="#FBFCFE" stroke="#E2E8F0" stroke-width="2"/>
+
+  <text x="64" y="82" font-size="34" font-weight="700" fill="#2D3748">AI-assisted listing suggestions</text>
+  <text x="64" y="118" font-size="20" fill="#5A6B80">Upload photos, get a title, description and tags to review</text>
+
+  <!-- 1. Photos -->
+  <rect x="100" y="180" width="200" height="200" rx="28" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <g transform="rotate(-9 200 280)">
+    <rect x="138" y="232" width="118" height="88" rx="10" fill="#E3ECF7" stroke="#94A3B8" stroke-width="2"/>
+  </g>
+  <rect x="146" y="244" width="118" height="88" rx="10" fill="#FFFFFF" stroke="#4A5568" stroke-width="3"/>
+  <circle cx="232" cy="268" r="10" fill="#F6C453"/>
+  <path d="M154 324 L190 280 L214 306 L228 292 L256 324 Z" fill="#A7C4E6"/>
+  <text x="200" y="428" font-size="22" font-weight="700" fill="#2D3748" text-anchor="middle">Photos</text>
+  <text x="200" y="456" font-size="16" fill="#5A6B80" text-anchor="middle">1–10 PNG from the seller</text>
+
+  <line x1="314" y1="280" x2="476" y2="280" stroke="#94A3B8" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+
+  <!-- 2. Backend -->
+  <rect x="490" y="180" width="200" height="200" rx="28" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <g stroke="#4A5568" stroke-width="3">
+    <rect x="530" y="226" width="120" height="34" rx="8" fill="#E3ECF7"/>
+    <rect x="530" y="268" width="120" height="34" rx="8" fill="#E3ECF7"/>
+    <rect x="530" y="310" width="120" height="34" rx="8" fill="#E3ECF7"/>
+  </g>
+  <g fill="#4A5568">
+    <rect x="544" y="240" width="46" height="6" rx="3"/>
+    <rect x="544" y="282" width="46" height="6" rx="3"/>
+    <rect x="544" y="324" width="46" height="6" rx="3"/>
+  </g>
+  <g fill="#48BB78">
+    <circle cx="632" cy="243" r="5"/>
+    <circle cx="632" cy="285" r="5"/>
+    <circle cx="632" cy="327" r="5"/>
+  </g>
+  <text x="590" y="428" font-size="22" font-weight="700" fill="#2D3748" text-anchor="middle">AuctionHouse API</text>
+  <text x="590" y="456" font-size="16" fill="#5A6B80" text-anchor="middle">shrinks photos, writes the prompt</text>
+
+  <line x1="704" y1="280" x2="866" y2="280" stroke="#94A3B8" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+
+  <!-- 3. AI provider -->
+  <rect x="880" y="180" width="200" height="200" rx="28" fill="url(#ai)" stroke="#8B6CFF" stroke-width="3"/>
+  <rect x="948" y="164" width="64" height="30" rx="15" fill="#8B6CFF"/>
+  <text x="980" y="185" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">AI</text>
+  <g fill="url(#cloud)">
+    <circle cx="945" cy="300" r="30"/>
+    <circle cx="985" cy="272" r="42"/>
+    <circle cx="1022" cy="298" r="32"/>
+    <rect x="945" y="290" width="78" height="40"/>
+  </g>
+  <path d="M985 262 C988 280 991 283 1009 286 C991 289 988 292 985 310 C982 292 979 289 961 286 C979 283 982 280 985 262 Z" fill="#FFFFFF"/>
+  <path d="M1016 246 C1017 253 1018 254 1025 255 C1018 256 1017 257 1016 264 C1015 257 1014 256 1007 255 C1014 254 1015 253 1016 246 Z" fill="#FFFFFF"/>
+  <text x="980" y="428" font-size="22" font-weight="700" fill="#2D3748" text-anchor="middle">OpenRouter</text>
+  <text x="980" y="456" font-size="16" fill="#5A6B80" text-anchor="middle">Vision model</text>
+
+  <line x1="1094" y1="280" x2="1196" y2="280" stroke="#94A3B8" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+
+  <!-- 4. Suggested listing -->
+  <rect x="1210" y="160" width="344" height="240" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M1210 180 a20 20 0 0 1 20 -20 h304 a20 20 0 0 1 20 20 v28 h-344 Z" fill="#EEF6EC"/>
+  <path d="M1234 172 C1236 181 1237 182 1246 184 C1237 186 1236 187 1234 196 C1232 187 1231 186 1222 184 C1231 182 1232 181 1234 172 Z" fill="#8B6CFF"/>
+  <text x="1256" y="191" font-size="17" font-weight="700" fill="#2D3748">Suggested listing</text>
+  <text x="1232" y="236" font-size="13" fill="#8A97A8">TITLE</text>
+  <text x="1232" y="258" font-size="19" font-weight="600" fill="#2D3748">Vintage brass desk lamp</text>
+  <text x="1232" y="290" font-size="13" fill="#8A97A8">DESCRIPTION</text>
+  <rect x="1232" y="300" width="286" height="8" rx="4" fill="#E2E8F0"/>
+  <rect x="1232" y="315" width="262" height="8" rx="4" fill="#E2E8F0"/>
+  <rect x="1232" y="330" width="198" height="8" rx="4" fill="#E2E8F0"/>
+  <g font-size="14" fill="#2F5D8A">
+    <rect x="1232" y="352" width="78" height="28" rx="14" fill="#E3ECF7"/>
+    <text x="1271" y="371" text-anchor="middle">lighting</text>
+    <rect x="1318" y="352" width="74" height="28" rx="14" fill="#E3ECF7"/>
+    <text x="1355" y="371" text-anchor="middle">vintage</text>
+    <rect x="1400" y="352" width="134" height="28" rx="14" fill="#E3ECF7"/>
+    <text x="1467" y="371" text-anchor="middle">home and garden</text>
+  </g>
+  <text x="1382" y="428" font-size="22" font-weight="700" fill="#2D3748" text-anchor="middle">Ready to review</text>
+  <text x="1382" y="456" font-size="16" fill="#5A6B80" text-anchor="middle">nothing is saved until the seller submits</text>
+</svg>

@@ -1,0 +1,104 @@
+@startuml
+' Shared look for the class diagrams (kept inline: CI renders with -pipe, so !include paths would break)
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontSize 13
+skinparam classAttributeIconSize 0
+skinparam roundCorner 8
+skinparam nodesep 45
+skinparam ranksep 55
+skinparam ArrowColor #4A5568
+skinparam ArrowFontColor #4A5568
+skinparam ArrowFontSize 11
+skinparam ClassBorderColor #4A5568
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #E3ECF7
+skinparam ClassStereotypeFontColor #5A6B80
+hide empty members
+
+class "IdentityUser<long>" as IdentityUser <<ASP.NET Core Identity>> #F2F2F2 {
+  +Id : long
+  +Email : string
+  +PasswordHash : string
+}
+
+class ApplicationUser {
+  +FullName : string
+  +Balance : decimal
+  +Hold : decimal
+}
+
+class ExternalPayment {
+  +PaymentId : long
+  +UserId : long?
+  +Type : ExternalPaymentType
+  +Amount : decimal
+  +CreatedAt : DateTime
+}
+
+class Auction {
+  +AuctionId : long
+  +SellerUserId : long?
+  +Title : string
+  +Description : string
+  +StartDate : DateTime
+  +EndDate : DateTime
+  +StartingPrice : decimal
+  +MinIncrement : decimal
+  +Cancellation : bool
+  +EarlyCompletion : bool
+  +SettledAt : DateTime?
+  --
+  +Leader : Bid? {readOnly}
+  +CurrentPrice : decimal {readOnly}
+  +GetStatus(now) : AuctionStatus
+}
+
+class Bid {
+  +BidId : long
+  +BuyerUserId : long?
+  +AuctionId : long
+  +Amount : decimal
+  +PlacedAt : DateTime
+}
+
+class Media {
+  +MediaId : long
+  +AuctionId : long
+  +BlobId : string
+}
+
+class AuctionTag {
+  +AuctionId : long
+  +TagId : long
+}
+
+class Tag {
+  +TagId : long
+  +Name : string
+  +NormalizedName : string
+}
+
+enum AuctionStatus #FAFAFA {
+  Upcoming
+  Active
+  Closed
+  Cancelled
+}
+
+enum ExternalPaymentType #FAFAFA {
+  Deposit
+  Withdrawal
+}
+
+IdentityUser <|-- ApplicationUser
+ApplicationUser "0..1" -right- "*" ExternalPayment
+ApplicationUser "0..1 seller" -- "*" Auction
+ApplicationUser "0..1 buyer" -- "*" Bid
+Auction "1" -right- "*" Bid
+Auction "1" *-- "*" Media
+Auction "1" *-- "*" AuctionTag
+AuctionTag "*" -right- "1" Tag
+Auction .left.> AuctionStatus
+ExternalPayment .down.> ExternalPaymentType
+@enduml
